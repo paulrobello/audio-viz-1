@@ -40,6 +40,7 @@ let U = null;             // scene pass uniforms (rebuilt whenever programs.scen
 let UC = null;            // copy / composite pass uniforms
 let UB = null;            // bright-pass uniforms
 let UBL = null;           // separable blur uniforms
+let UM = null;            // long-exposure smear-accumulation uniforms
 
 let pendingShot = false;  // screenshot queued by requestScreenshot(), captured at end of the next renderFrame
 
@@ -53,6 +54,7 @@ export function initRender() {
   UC = { tex: uni(programs.copy, 'u_tex'), bloom: uni(programs.copy, 'u_bloom'), res: uni(programs.copy, 'u_res'), bloomAmt: uni(programs.copy, 'u_bloomAmt'), vig: uni(programs.copy, 'u_vig'), ca: uni(programs.copy, 'u_ca'), grain: uni(programs.copy, 'u_grain'), beat: uni(programs.copy, 'u_beat'), time: uni(programs.copy, 'u_time') };
   UB = { tex: uni(programs.bright, 'u_tex'), res: uni(programs.bright, 'u_res'), thresh: uni(programs.bright, 'u_thresh') };
   UBL = { tex: uni(programs.blur, 'u_tex'), res: uni(programs.blur, 'u_res'), dir: uni(programs.blur, 'u_dir') };
+  UM = { cur: uni(programs.smear, 'u_cur'), prev: uni(programs.smear, 'u_prev'), k: uni(programs.smear, 'u_k'), res: uni(programs.smear, 'u_res') };
   const saved = localStorage.getItem('resomance_usershader');
   if (saved) compileUserShader(saved);
 }
@@ -120,11 +122,28 @@ export function renderFrame(params) {
   gl.uniform3f(U.pc, customPal.c[0], customPal.c[1], customPal.c[2]); gl.uniform3f(U.pd, customPal.d[0], customPal.d[1], customPal.d[2]);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+  // --- optional long-exposure smear: a smooth linear accumulation applied over the scene, distinct
+  // from the scene pass's max-blend phosphor feedback. Attenuated on beats so transients stay crisp
+  // (a cheap "velocity" proxy). compTex feeds the bloom + composite when active; else the raw scene.
+  let compTex = targets.texB;
+  const smearAmt = look.smear || 0;
+  if (smearAmt > 0.001) {
+    const k = Math.max(0, Math.min(0.95, smearAmt * (1 - (reducedMotion ? 0.2 : 0.5) * audio.beat)));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, targets.smearFboA);
+    gl.viewport(0, 0, targets.W, targets.H);
+    gl.useProgram(programs.smear);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets.texB); gl.uniform1i(UM.cur, 0);
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, targets.smearTexB); gl.uniform1i(UM.prev, 1);
+    gl.uniform1f(UM.k, k); gl.uniform2f(UM.res, targets.W, targets.H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    compTex = targets.smearTexA;
+  }
+
   // --- bloom: bright-pass into a half-res buffer ---
   gl.bindFramebuffer(gl.FRAMEBUFFER, targets.bloomFboA);
   gl.viewport(0, 0, targets.BW, targets.BH);
   gl.useProgram(programs.bright);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets.texB);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, compTex);
   gl.uniform1i(UB.tex, 0); gl.uniform2f(UB.res, targets.W, targets.H); gl.uniform1f(UB.thresh, 0.8);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   // --- bloom: separable 9-tap Gaussian, two horizontal/vertical rounds ---
@@ -143,7 +162,7 @@ export function renderFrame(params) {
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
   gl.viewport(0, 0, targets.W, targets.H);
   gl.useProgram(programs.copy);
-  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, targets.texB);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, compTex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, targets.bloomTexA);
   gl.uniform1i(UC.tex, 0); gl.uniform1i(UC.bloom, 1); gl.uniform2f(UC.res, targets.W, targets.H);
   gl.uniform1f(UC.bloomAmt, 0.30 + (reducedMotion ? audio.beat * 0.15 : audio.beat * 0.55));
@@ -160,6 +179,8 @@ export function renderFrame(params) {
 
   // ping-pong swap
   const t2 = targets.texA; targets.texA = targets.texB; targets.texB = t2; const f2 = targets.fboA; targets.fboA = targets.fboB; targets.fboB = f2;
+  // smear ping-pong: the just-written smearTexA becomes next frame's "prev" accumulation
+  if (smearAmt > 0.001) { const st = targets.smearTexA; targets.smearTexA = targets.smearTexB; targets.smearTexB = st; const sf = targets.smearFboA; targets.smearFboA = targets.smearFboB; targets.smearFboB = sf; }
 }
 
 /** Queue a screenshot capture at the end of the next renderFrame (after the composite pass, while the drawing buffer is still valid — the context is preserveDrawingBuffer:false). */

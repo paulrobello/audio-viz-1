@@ -13,6 +13,7 @@ import fsScene from './shaders/scene.frag';
 import fsCopy from './shaders/copy.frag';
 import fsBright from './shaders/bright.frag';
 import fsBlur from './shaders/blur.frag';
+import fsSmear from './shaders/smear.frag';
 import { state } from './state.js';
 
 // Surfaces a boot-time GL failure in the #err overlay BEFORE throwing. The throws below
@@ -91,9 +92,9 @@ gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
 gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 /**
- * The four shader programs. `scene` is replaced wholesale by rebuildSceneProgram() when
- * the user compiles a custom shader; copy/bright/blur are immutable after load.
- * @type {{ scene: WebGLProgram, copy: WebGLProgram, bright: WebGLProgram, blur: WebGLProgram }}
+ * The five shader programs. `scene` is replaced wholesale by rebuildSceneProgram() when
+ * the user compiles a custom shader; copy/bright/blur/smear are immutable after load.
+ * @type {{ scene: WebGLProgram, copy: WebGLProgram, bright: WebGLProgram, blur: WebGLProgram, smear: WebGLProgram }}
  */
 export const programs = (() => {
   try {
@@ -102,6 +103,7 @@ export const programs = (() => {
       copy: makeProgram(vsSrc, fsCopy),
       bright: makeProgram(vsSrc, fsBright),
       blur: makeProgram(vsSrc, fsBlur),
+      smear: makeProgram(vsSrc, fsSmear),
     };
   } catch (e) { showFatal(e.message); throw e; }
 })();
@@ -135,6 +137,8 @@ export function makeTarget(w, h) {
  *   fboA: WebGLFramebuffer | null, fboB: WebGLFramebuffer | null,
  *   bloomTexA: WebGLTexture | null, bloomTexB: WebGLTexture | null,
  *   bloomFboA: WebGLFramebuffer | null, bloomFboB: WebGLFramebuffer | null,
+ *   smearTexA: WebGLTexture | null, smearTexB: WebGLTexture | null,
+ *   smearFboA: WebGLFramebuffer | null, smearFboB: WebGLFramebuffer | null,
  *   W: number, H: number, BW: number, BH: number,
  * }}
  */
@@ -147,6 +151,10 @@ export const targets = {
   bloomTexB: null,
   bloomFboA: null,
   bloomFboB: null,
+  smearTexA: null,   // long-exposure accumulation ping-pong (full res)
+  smearTexB: null,
+  smearFboA: null,
+  smearFboB: null,
   W: 0,
   H: 0,
   BW: 0,
@@ -177,7 +185,12 @@ export function resize() {
   targets.bloomFboA = ba.fbo;
   targets.bloomTexB = bb.tex;
   targets.bloomFboB = bb.fbo;
-  for (const f of [targets.fboA, targets.fboB, targets.bloomFboA, targets.bloomFboB]) {
+  const sa = makeTarget(w, h), sb = makeTarget(w, h); // long-exposure smear accumulation (full res)
+  targets.smearTexA = sa.tex;
+  targets.smearFboA = sa.fbo;
+  targets.smearTexB = sb.tex;
+  targets.smearFboB = sb.fbo;
+  for (const f of [targets.fboA, targets.fboB, targets.bloomFboA, targets.bloomFboB, targets.smearFboA, targets.smearFboB]) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
