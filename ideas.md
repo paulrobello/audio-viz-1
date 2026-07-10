@@ -85,7 +85,7 @@ projection, capture).
 - [x] **Motion-blur / long-exposure smear toggle** — Accumulate a velocity-weighted temporal trail distinct from the existing phosphor feedback, for a smoother cinematic long-exposure look on slow passages. (effort: medium)
 
 ### Audio analysis & reactivity
-- [ ] **Song-structure / drop detection → auto-intensity** — Track rolling energy and low-frequency build-ups to detect drops, then spike scene intensity or fire a scene cut on the drop, so auto-mix feels arranged to the music rather than fired on a timer. (effort: large)
+- [x] **Song-structure / drop detection → auto-intensity** — Track rolling energy and low-frequency build-ups to detect drops, then spike scene intensity or fire a scene cut on the drop, so auto-mix feels arranged to the music rather than fired on a timer. (effort: large)
 - [ ] **Stereo width / L-R reactivity** — Analyze left and right channels separately (analysis is mono today) to drive spatial effects — left/right split of the field, stereo-panned bloom, or width-driven camera sway. (effort: medium)
 
 ### UX & sharing

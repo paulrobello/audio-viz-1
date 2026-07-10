@@ -17,6 +17,7 @@ import { state } from './state.js';
  *   freq: Uint8Array<ArrayBuffer> | null,
  *   bands: { bass: number, mid: number, treble: number, level: number, centroid: number },
  *   beat: number, snare: number, hat: number,
+ *   intensity: number, drop: number,
  *   chroma: Float32Array,
  *   key: { pc: number, mode: string, name: string },
  * }}
@@ -28,6 +29,7 @@ export const audio = {
   freq: null,       // Uint8Array(frequencyBinCount) — raw FFT, read by main.js for the spectrum ring texture
   bands: { bass: 0, mid: 0, treble: 0, level: 0, centroid: 0 },  // mutated by analyze()
   beat: 0, snare: 0, hat: 0,   // onset impulses, mutated by analyze()
+  intensity: 0, drop: 0,       // song-structure: arrangement energy [0..1] + a decaying drop impulse (analyze())
   chroma: new Float32Array(12),        // 12-bin pitch-class chroma vector (mean-subtracted, smoothed)
   key: { pc: 0, mode: 'major', name: '–' },   // estimated key (Krumhansl–Schmuckler)
 };
@@ -38,6 +40,8 @@ let freqPrev = null;
 let kickFlux = 0.0001, snareFlux = 0.0001, hatFlux = 0.0001;   // adaptive onset thresholds
 let loudEMA = 0.1;   // rolling loudness estimate for auto-gain
 let bassEMA = 0.05, midEMA = 0.05, trebleEMA = 0.05;            // per-band rolling level (perceptual edges + per-band auto-gain)
+let enFast = 0.1, enSlow = 0.1, enPeak = 0.2;                   // song-structure energy envelopes (drop detection)
+let dropWasLow = false, dropCool = 0;                          // build-up/breakdown latch + post-drop cooldown (frames)
 const chromaAcc = new Float32Array(12);                          // per-frame chroma accumulator (pitch-class energy)
 const keyVotes = new Float32Array(24);                           // 12 major + 12 minor key votes (slow decay → stable key)
 let _edges = null, _edgesN = 0;                                  // cached mel/log bin edges, keyed by bin count
@@ -128,6 +132,21 @@ export function analyze() {
   if (snareF > snareFlux * 1.6 && snareF > 0.015) audio.snare = 1.0;
   if (hatF > hatFlux * 1.7 && hatF > 0.010) audio.hat = 1.0;
   audio.beat *= 0.90; audio.snare *= 0.88; audio.hat *= 0.84;
+
+  // song-structure / drop detection: track fast vs slow energy envelopes over a bass+level "impact"
+  // signal. intensity = current energy vs a slow-decaying peak (0 in breakdowns → 1 at full arrangement);
+  // a drop fires when energy surges past the slow average right after a build-up/breakdown lull.
+  const impact = audio.bands.level * 0.5 + audio.bands.bass * 0.7;
+  enFast = enFast * 0.75 + impact * 0.25;
+  enSlow = enSlow * 0.992 + impact * 0.008;
+  enPeak = Math.max(enPeak * 0.9995, enFast);
+  audio.intensity = audio.intensity * 0.85 + Math.max(0, Math.min(1, enFast / (enPeak + 0.05))) * 0.15;
+  if (dropCool > 0) dropCool--;
+  if (enFast < enSlow * 0.8) dropWasLow = true;                                   // a lull primes the next drop
+  if (dropWasLow && dropCool === 0 && enFast > enSlow * 1.5 && enFast > 0.12) {
+    audio.drop = 1.0; dropWasLow = false; dropCool = 90;                          // fire + ~1.5s cooldown at 60fps
+  }
+  audio.drop *= 0.96;
 
   // chroma vector (mean-subtracted + EMA-smoothed) → key estimate (Krumhansl–Schmuckler)
   let cmean = 0; for (let k = 0; k < 12; k++) cmean += chromaAcc[k]; cmean /= 12;

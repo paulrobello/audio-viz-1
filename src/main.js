@@ -44,6 +44,7 @@ let lastUI = 0, lastFrame = 0, fpsEMA = 0;
 let bpm = 0, paletteShift = 0, prevBeat = 0, shockStart = -10; const beatTimes = [];   // beat-aware palette shift + shockwave origin
 let beatPulse = false;   // one-frame true when a new kick onset is detected (drives beat-synced auto-mix)
 let beatPhase = 0;       // bar-length beat-grid phase [0..1) locked to BPM, soft-snapped to kick onsets (exposed as u_beatPhase)
+let prevDrop = 0;        // previous-frame audio.drop, for rising-edge detection of a fresh drop
 function frame(now) {
   const time = (now - state.bootT0) / 1000;   // shared epoch (state.bootT0) — same clock as controls.js auto-mix timer
   const dt = lastFrame ? now - lastFrame : 0; lastFrame = now;
@@ -62,6 +63,14 @@ function frame(now) {
   if (beatPulse) { let err = Math.round(beatPhase * 4) / 4 - beatPhase; if (err > 0.125) err -= 0.25; else if (err < -0.125) err += 0.25; beatPhase += err * 0.35; }
   beatPhase -= Math.floor(beatPhase);
   if (state.beatShiftOn) paletteShift += dt * 0.001 * ((bpm || 100) / 60 * 0.10 + audio.bands.level * 0.16);
+  // drop-triggered scene cut: on a detected drop edge, immediately kick off a crossfade to the next
+  // scene so auto-mix feels arranged to the music (only when drop-detect + auto-mix are on and no
+  // crossfade is already in flight). The transition then advances in the auto-mix block below.
+  const dropEdge = audio.drop > prevDrop + 0.5; prevDrop = audio.drop;
+  if (state.dropDetectOn && dropEdge && state.autoMixOn && !state.mixTrans) {
+    let to = (state.curMode + 1) % 8; if (to === 5) to = 6;
+    state.mixTrans = { from: state.curMode, to, start: time }; state.modeA = state.curMode; state.modeB = to; state.mixArmedAt = null;
+  }
   // auto-mix: arm at the interval, then fire the crossfade on the next beat (downbeat) so transitions feel musical.
   // modeA/modeB/blend/mixTrans/mixArmedAt/autoMixNext live in state (shared with controls.setMode + the autoMix toggle).
   if (state.autoMixOn) {

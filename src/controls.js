@@ -34,6 +34,7 @@ const autohideChk = /** @type {HTMLInputElement} */ (document.getElementById('au
 const autoMixChk = /** @type {HTMLInputElement} */ (document.getElementById('autoMix'));
 const beatShiftChk = /** @type {HTMLInputElement} */ (document.getElementById('beatShift')), bpmVal = document.getElementById('bpmVal');
 const agcChk = /** @type {HTMLInputElement} */ (document.getElementById('agc'));
+const dropsChk = /** @type {HTMLInputElement} */ (document.getElementById('drops'));
 const artPalChk = /** @type {HTMLInputElement} */ (document.getElementById('artPal'));
 const xfadeChk = /** @type {HTMLInputElement} */ (document.getElementById('xfade'));
 const fpsChk = /** @type {HTMLInputElement} */ (document.getElementById('fpsChk')), fpsVal = document.getElementById('fpsVal');
@@ -151,6 +152,7 @@ export function syncAllUI() {
   autoMixChk.checked = state.autoMixOn; localStorage.setItem('resomance_automix', state.autoMixOn ? '1' : '0');
   beatShiftChk.checked = state.beatShiftOn; localStorage.setItem('resomance_beatshift', state.beatShiftOn ? '1' : '0'); if (!state.beatShiftOn) bpmVal.textContent = '--';
   agcChk.checked = state.autoGainOn; localStorage.setItem('resomance_autogain', state.autoGainOn ? '1' : '0');
+  dropsChk.checked = state.dropDetectOn; localStorage.setItem('resomance_drops', state.dropDetectOn ? '1' : '0');
   artPalChk.checked = state.artPaletteOn; localStorage.setItem('resomance_artpal', state.artPaletteOn ? '1' : '0');
   xfadeChk.checked = state.crossfadeOn; localStorage.setItem('resomance_xfade', state.crossfadeOn ? '1' : '0');
   fpsChk.checked = state.showFps; localStorage.setItem('resomance_fps', state.showFps ? '1' : '0'); if (!state.showFps) fpsVal.textContent = '';
@@ -245,6 +247,8 @@ export function initControls() {
   beatShiftChk.addEventListener('change', () => { state.beatShiftOn = beatShiftChk.checked; localStorage.setItem('resomance_beatshift', state.beatShiftOn ? '1' : '0'); if (!state.beatShiftOn) bpmVal.textContent = '--'; });
   // auto-gain
   agcChk.addEventListener('change', () => { state.autoGainOn = agcChk.checked; localStorage.setItem('resomance_autogain', state.autoGainOn ? '1' : '0'); });
+  // drop detection: auto-intensity lift + drop-triggered scene cuts (the latter needs auto-mix on too)
+  dropsChk.addEventListener('change', () => { state.dropDetectOn = dropsChk.checked; localStorage.setItem('resomance_drops', state.dropDetectOn ? '1' : '0'); });
   // album-art palette: derive a Custom palette from loaded cover art
   artPalChk.addEventListener('change', () => { state.artPaletteOn = artPalChk.checked; localStorage.setItem('resomance_artpal', state.artPaletteOn ? '1' : '0'); });
   // track crossfade: overlap outgoing + incoming on track change for seamless transitions

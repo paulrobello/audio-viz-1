@@ -15,6 +15,8 @@ uniform float u_key;         // estimated key pitch class 0..11 (C..B) — palet
 uniform float u_chroma[12];  // 12-bin pitch-class chroma vector (available to user shaders)
 uniform float u_snare;
 uniform float u_hat;
+uniform float u_intensity;   // song-structure arrangement energy [0..1] (0 when drop-detect is off)
+uniform float u_drop;        // decaying impulse on a detected drop (0 when drop-detect is off)
 uniform float u_shock;   // 0 at the instant of a beat, rises to 1 as the shockwave expands/fades
 uniform float u_paletteShift;
 uniform float u_style;
@@ -409,6 +411,12 @@ void main(){
   // the downbeat, so the field breathes with the grid even between detected onsets.
   float _db = 1.0 - smoothstep(0.0, 0.14, min(u_beatPhase, 1.0 - u_beatPhase));
   col += palette(u_time*0.12 + 0.7 + u_key*0.0833) * _db * (0.04 + u_bass*0.12 + u_beat*0.08) * (1.0 - 0.8*u_reducedMotion) * accentMask;
+
+  // song-structure auto-intensity: a gentle exposure lift with the arrangement energy + a brief
+  // flash on a detected drop (both zero unless the drop-detector is on; flash gated so dark
+  // backgrounds don't strobe). The scene cut itself is fired in main.js on the drop edge.
+  col *= 1.0 + u_intensity*0.15;
+  col += palette(u_time*0.2 + 0.35) * u_drop * (0.10 + u_bass*0.12) * accentMask;
 
   // circular FFT spectrum ring overlay
   if(u_specOn > 0.5){
