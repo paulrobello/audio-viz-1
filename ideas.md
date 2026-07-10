@@ -86,7 +86,7 @@ projection, capture).
 
 ### Audio analysis & reactivity
 - [x] **Song-structure / drop detection → auto-intensity** — Track rolling energy and low-frequency build-ups to detect drops, then spike scene intensity or fire a scene cut on the drop, so auto-mix feels arranged to the music rather than fired on a timer. (effort: large)
-- [ ] **Stereo width / L-R reactivity** — Analyze left and right channels separately (analysis is mono today) to drive spatial effects — left/right split of the field, stereo-panned bloom, or width-driven camera sway. (effort: medium)
+- [x] **Stereo width / L-R reactivity** — Analyze left and right channels separately (analysis is mono today) to drive spatial effects — left/right split of the field, stereo-panned bloom, or width-driven camera sway. (effort: medium)
 
 ### UX & sharing
 - [ ] **Shareable look permalink / export-import** — Encode the full look state (scene + palette + look + router) into a URL hash or a small JSON file, so looks can be shared, diffed, or restored across machines instead of living only in localStorage slots. (effort: small)

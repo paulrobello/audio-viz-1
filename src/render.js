@@ -20,6 +20,7 @@ function buildSceneU(p) {
     treble: uni(p, 'u_treble'), level: uni(p, 'u_level'),
     centroid: uni(p, 'u_centroid'), beat: uni(p, 'u_beat'), shock: uni(p, 'u_shock'),
     intensity: uni(p, 'u_intensity'), drop: uni(p, 'u_drop'),
+    stereoWidth: uni(p, 'u_stereoWidth'), stereoBalance: uni(p, 'u_stereoBalance'),
     beatPhase: uni(p, 'u_beatPhase'),
     key: uni(p, 'u_key'), chroma: uni(p, 'u_chroma[0]'),
     snare: uni(p, 'u_snare'), hat: uni(p, 'u_hat'),
@@ -137,6 +138,7 @@ export function renderFrame(params) {
   gl.uniform1f(U.shock, reducedMotion ? Math.min(1, (time - params.shock) / 0.6) * 0.15 : Math.min(1, (time - params.shock) / 0.6));
   gl.uniform1f(U.snare, reducedMotion ? audio.snare * 0.2 : audio.snare); gl.uniform1f(U.hat, reducedMotion ? audio.hat * 0.2 : audio.hat);
   gl.uniform1f(U.intensity, state.dropDetectOn ? audio.intensity : 0); gl.uniform1f(U.drop, state.dropDetectOn ? (reducedMotion ? audio.drop * 0.3 : audio.drop) : 0);
+  gl.uniform1f(U.stereoWidth, state.stereoOn ? audio.stereo.width : 0); gl.uniform1f(U.stereoBalance, state.stereoOn ? audio.stereo.balance : 0);
   gl.uniform1f(U.paletteShift, params.paletteShift);
   gl.uniform1f(U.style, state.curStyle); gl.uniform1f(U.modeA, params.modeA); gl.uniform1f(U.modeB, params.modeB); gl.uniform1f(U.blend, params.blend);
   gl.uniform1f(U.camYaw, params.camYaw); gl.uniform1f(U.camPitch, params.camPitch); gl.uniform1f(U.orbit, params.orbitActive ? 1 : 0); gl.uniform1f(U.zoom, params.camZoom);

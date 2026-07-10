@@ -18,6 +18,7 @@ import { state } from './state.js';
  *   bands: { bass: number, mid: number, treble: number, level: number, centroid: number },
  *   beat: number, snare: number, hat: number,
  *   intensity: number, drop: number,
+ *   stereo: { width: number, balance: number },
  *   chroma: Float32Array,
  *   key: { pc: number, mode: string, name: string },
  * }}
@@ -30,6 +31,7 @@ export const audio = {
   bands: { bass: 0, mid: 0, treble: 0, level: 0, centroid: 0 },  // mutated by analyze()
   beat: 0, snare: 0, hat: 0,   // onset impulses, mutated by analyze()
   intensity: 0, drop: 0,       // song-structure: arrangement energy [0..1] + a decaying drop impulse (analyze())
+  stereo: { width: 0, balance: 0 },   // L/R spectral difference [0..1] + pan [-1..1] (analyze())
   chroma: new Float32Array(12),        // 12-bin pitch-class chroma vector (mean-subtracted, smoothed)
   key: { pc: 0, mode: 'major', name: '–' },   // estimated key (Krumhansl–Schmuckler)
 };
@@ -37,6 +39,8 @@ export const audio = {
 // internal-only analysis state (not exported)
 /** @type {Uint8Array | null} */
 let freqPrev = null;
+// stereo analysis: two analysers tapped off the main analyser via a channel splitter (L/R)
+let anL = null, anR = null, freqL = null, freqR = null;
 let kickFlux = 0.0001, snareFlux = 0.0001, hatFlux = 0.0001;   // adaptive onset thresholds
 let loudEMA = 0.1;   // rolling loudness estimate for auto-gain
 let bassEMA = 0.05, midEMA = 0.05, trebleEMA = 0.05;            // per-band rolling level (perceptual edges + per-band auto-gain)
@@ -73,6 +77,15 @@ export function ensureCtx() {
     // analyser taps the FULL pre-volume signal so the viz stays full at any listening level
     an.connect(mv);
     mv.connect(c.destination);
+    // stereo tap: split the analyser's pass-through output into L/R for width/balance analysis.
+    // An AnalyserNode passes its input through unchanged, so this fans off the same signal without
+    // altering the monitor path (mono sources up-mix to L==R → width 0).
+    const splitter = c.createChannelSplitter(2);
+    an.connect(splitter);
+    const aL = c.createAnalyser(), aR = c.createAnalyser();
+    aL.fftSize = 1024; aR.fftSize = 1024; aL.smoothingTimeConstant = 0.82; aR.smoothingTimeConstant = 0.82;
+    splitter.connect(aL, 0); splitter.connect(aR, 1);
+    anL = aL; anR = aR; freqL = new Uint8Array(aL.frequencyBinCount); freqR = new Uint8Array(aR.frequencyBinCount);
     audio.ctx = c;
     audio.analyser = an;
     audio.master = mv;
@@ -147,6 +160,19 @@ export function analyze() {
     audio.drop = 1.0; dropWasLow = false; dropCool = 90;                          // fire + ~1.5s cooldown at 60fps
   }
   audio.drop *= 0.96;
+
+  // stereo width / L-R reactivity: compare the per-channel spectra tapped off the analyser →
+  // width (normalized L/R spectral difference, 0 for mono) + balance (pan, -1 left .. +1 right)
+  if (anL && anR && freqL && freqR) {
+    anL.getByteFrequencyData(freqL); anR.getByteFrequencyData(freqR);
+    let sl = 0, sr = 0, dif = 0; const m = freqL.length;
+    for (let i = 0; i < m; i++) { const l = freqL[i], r = freqR[i]; sl += l; sr += r; dif += Math.abs(l - r); }
+    const tot = sl + sr;
+    const width = tot > 0 ? Math.min(1, (dif / tot) * 2) : 0;
+    const balance = tot > 0 ? Math.max(-1, Math.min(1, (sr - sl) / tot)) : 0;
+    audio.stereo.width = audio.stereo.width * 0.85 + width * 0.15;
+    audio.stereo.balance = audio.stereo.balance * 0.9 + balance * 0.1;
+  }
 
   // chroma vector (mean-subtracted + EMA-smoothed) → key estimate (Krumhansl–Schmuckler)
   let cmean = 0; for (let k = 0; k < 12; k++) cmean += chromaAcc[k]; cmean /= 12;

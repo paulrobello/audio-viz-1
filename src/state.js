@@ -63,6 +63,7 @@ export const state = {
   beatShiftOn: localStorage.getItem('resomance_beatshift') === '1',
   autoGainOn: localStorage.getItem('resomance_autogain') !== '0',
   dropDetectOn: localStorage.getItem('resomance_drops') === '1',    // song-structure: auto-intensity + drop-triggered scene cuts
+  stereoOn: localStorage.getItem('resomance_stereo') === '1',       // stereo width / L-R spatial reactivity
   artPaletteOn: localStorage.getItem('resomance_artpal') === '1',   // derive a Custom palette from loaded cover art
   crossfadeOn: localStorage.getItem('resomance_xfade') === '1',     // overlap+fade track changes for seamless transitions
   // per-track look bindings: { trackKey: snapshot } so loading a bound track auto-recalls its visual
@@ -111,6 +112,7 @@ export function snapshotLook() {
     beatShift: state.beatShiftOn,
     autoGain: state.autoGainOn,
     dropDetect: state.dropDetectOn,
+    stereo: state.stereoOn,
   };
 }
 // applySnapshot writes state.* then refreshes UI. controls.syncAllUI is wired in Task 9;
@@ -129,5 +131,6 @@ export function applySnapshot(p) {
   state.beatShiftOn = p.beatShift;
   state.autoGainOn = p.autoGain;
   state.dropDetectOn = !!p.dropDetect;
+  state.stereoOn = !!p.stereo;
   _syncAllUI();
 }

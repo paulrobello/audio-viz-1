@@ -39,8 +39,9 @@ export function postFrame(p) {
     t: 'f', time: p.time, beatPhase: p.beatPhase, modeA: p.modeA, modeB: p.modeB, blend: p.blend, paletteShift: p.paletteShift, shock: p.shock,
     camYaw: p.camYaw, camPitch: p.camPitch, camZoom: p.camZoom, orbit: p.orbitActive,
     bass: audio.bands.bass, mid: audio.bands.mid, treble: audio.bands.treble, level: audio.bands.level, centroid: audio.bands.centroid,
-    beat: audio.beat, snare: audio.snare, hat: audio.hat, intensity: audio.intensity, drop: audio.drop, freq,
-    style: state.curStyle, look: state.look, router: state.router, customPal: state.customPal, ring: state.ringOn, reducedMotion: state.reducedMotion, qualIdx: state.qualIdx, dropDetect: state.dropDetectOn,
+    beat: audio.beat, snare: audio.snare, hat: audio.hat, intensity: audio.intensity, drop: audio.drop,
+    stereoW: audio.stereo.width, stereoB: audio.stereo.balance, freq,
+    style: state.curStyle, look: state.look, router: state.router, customPal: state.customPal, ring: state.ringOn, reducedMotion: state.reducedMotion, qualIdx: state.qualIdx, dropDetect: state.dropDetectOn, stereo: state.stereoOn,
   });
 }
 
@@ -62,7 +63,7 @@ export function runProjection() {
       if (m.t !== 'f') return;
       last = m;
       state.curStyle = m.style; state.look = m.look; state.router = m.router; state.customPal = m.customPal;
-      state.ringOn = m.ring; state.reducedMotion = m.reducedMotion; state.dropDetectOn = m.dropDetect;
+      state.ringOn = m.ring; state.reducedMotion = m.reducedMotion; state.dropDetectOn = m.dropDetect; state.stereoOn = m.stereo;
       if (m.qualIdx !== state.qualIdx) setQuality(m.qualIdx);   // update raymarch steps when the controller changes quality
     };
     bc.postMessage({ t: 'lutreq' });   // ask the controller to (re)send the current LUT on boot
@@ -74,6 +75,7 @@ export function runProjection() {
     audio.bands.level = last.level; audio.bands.centroid = last.centroid;
     audio.beat = last.beat; audio.snare = last.snare; audio.hat = last.hat;
     audio.intensity = last.intensity; audio.drop = last.drop;
+    audio.stereo.width = last.stereoW; audio.stereo.balance = last.stereoB;
     if (last.freq) audio.freq.set(last.freq);
     renderFrame({ time: last.time, beatPhase: last.beatPhase, modeA: last.modeA, modeB: last.modeB, blend: last.blend, paletteShift: last.paletteShift, shock: last.shock, camYaw: last.camYaw, camPitch: last.camPitch, camZoom: last.camZoom, orbitActive: last.orbit });
   }

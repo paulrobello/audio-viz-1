@@ -17,6 +17,8 @@ uniform float u_snare;
 uniform float u_hat;
 uniform float u_intensity;   // song-structure arrangement energy [0..1] (0 when drop-detect is off)
 uniform float u_drop;        // decaying impulse on a detected drop (0 when drop-detect is off)
+uniform float u_stereoWidth; // L/R spectral difference [0..1] (0 when stereo reactivity is off)
+uniform float u_stereoBalance; // stereo pan [-1..1] (0 when stereo reactivity is off)
 uniform float u_shock;   // 0 at the instant of a beat, rises to 1 as the shockwave expands/fades
 uniform float u_paletteShift;
 uniform float u_style;
@@ -389,6 +391,7 @@ vec3 sceneById(float id, vec2 uv){
 
 void main(){
   vec2 uv = (gl_FragCoord.xy - 0.5*u_res) / u_res.y;
+  uv.x += u_stereoBalance * 0.03;   // stereo balance sways the whole field toward the louder channel
 
   // crossfade between two scenes; only the second is evaluated during a transition
   vec3 colA = sceneById(u_modeA, uv);
@@ -441,7 +444,10 @@ void main(){
   float a = (u_swirl + u_beat*0.02 + u_mid*0.01) * (1.0 - 0.85*rm) * mix(1.0, 0.12, crispOn);
   c *= rot(a) * zoom;
   float decay = mix(u_feedback - u_beat*0.05, 0.15, rm) * mix(1.0, 0.30, crispOn);
-  vec3 trail = texture(u_prev, c + 0.5).rgb * decay;
+  // stereo width splits the phosphor trail horizontally per channel — the trail literally widens
+  // with the stereo image (0 offset when stereo reactivity is off → identical to before)
+  float sw = u_stereoWidth * 0.004;
+  vec3 trail = vec3(texture(u_prev, c + 0.5 + vec2(sw, 0.0)).r, texture(u_prev, c + 0.5).g, texture(u_prev, c + 0.5 - vec2(sw, 0.0)).b) * decay;
   col = max(col, trail);
   col += trail * u_glow * (1.0 - rm);
 
