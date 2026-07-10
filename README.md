@@ -11,7 +11,9 @@ spectrum ring, beat and musical-key detection, and a master volume control.
 Live sources include local files, a pasted URL/stream, the built-in demo, and a
 microphone/line-in. A VJ can crossfade between tracks, record a clip with sound
 as `.webm`, and open a clean UI-free projection window (synced over
-`BroadcastChannel`) for a second monitor or projector.
+`BroadcastChannel`) for a second monitor or projector. A whole performance can be
+rehearsed and replayed: record look/router automation against a track's timecode,
+and pre-program a setlist of look presets that steps or auto-advances through a set.
 
 The **Tunnel** scene raymarches a coiling, serpentine bore: ribbed neon walls
 twist down the tube, light-speed streaks tear past, fresnel rims blaze on the
@@ -51,6 +53,13 @@ build step — but runtime behavior is unchanged.
   **LUT** color grade, a reactivity router (kick/snare/hat/bass →
   swirl/glow/feedback), and 8 named look presets (`Shift+1`–`8` recall,
   `Ctrl+Shift+1`–`8` save). Look parameters are remembered per scene.
+- **Automation timeline** — arm *● rec* in the look panel to record look-slider and
+  router tweaks against the current track's timecode; they replay in sync on
+  re-listen (per-track, persisted). *replay* toggles playback of the lane, *clear*
+  wipes it. Inert on demo / mic / stream sources, which have no fixed timeline.
+- **Setlist sequencer** — *≣ setlist* opens an ordered list of preset slots that
+  auto-advances after a per-step hold of N bars or seconds (`0` = manual), or steps
+  one-key with `]` (next) / `[` (prev), so an entire set can be pre-programmed.
 - **User shader** — paste your own `vec3` GLSL body (`uv`, `u_bass`, `u_mid`,
   `u_treble`, `u_beat`, `u_beatPhase`, `u_key`, `u_chroma[12]`, `u_snare`,
   `u_hat`, `palette()`, `fbm()`, `u_time`) for a custom scene; compile errors are
