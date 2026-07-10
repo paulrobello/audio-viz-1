@@ -77,7 +77,7 @@ projection, capture).
 
 ### Automation & sequencing
 - [x] **Automation timeline / parameter recording** — Record look-slider and router tweaks against the track's timecode and replay them on re-listen, so a rehearsed pass replays itself synced to the song instead of being performed live every time. (effort: large)
-- [ ] **Setlist / cue sequencer** — An ordered list of look presets that auto-advance on bar counts or timecodes (or one-key step), so an entire set can be pre-programmed and stepped through rather than recalled slot-by-slot. (effort: medium)
+- [x] **Setlist / cue sequencer** — An ordered list of look presets that auto-advance on bar counts or timecodes (or one-key step), so an entire set can be pre-programmed and stepped through rather than recalled slot-by-slot. (effort: medium)
 
 ### Look & rendering
 - [x] **Global kaleidoscope / mirror post-FX** — Add an N-fold symmetry pass in the composite stage that applies to *any* scene (not just the fractal's built-in IFS), exposed as a beat-reactive look knob for instant mandala-style output on Tunnel/Plasma/Galaxy. (effort: medium)

@@ -12,6 +12,7 @@ import { state, savePref, emit, on, snapshotLook, applySnapshot, setSyncAllUI } 
 import { audio } from './audio.js';
 import * as pb from './playback.js';
 import * as automation from './automation.js';
+import * as sequencer from './sequencer.js';
 import { toggleHelp, toggleFullscreen, toggleHideKey, isHelpOpen, isSeekFocused, poke } from './ui.js';
 import { compileUserShader, requestScreenshot, setLut, clearLut } from './render.js';
 import { setQuality } from './gl.js';
@@ -141,7 +142,7 @@ function applyParam(/** @type {string} */ p, /** @type {number | string} */ v) {
 // ---------- presets (snapshot slots), recalled with Shift+1..8 ----------
 while (state.presets.length < 8) state.presets.push(null);
 function savePreset(i) { state.presets[i] = snapshotLook(); savePref('resomance_presets', state.presets); updatePresetUI(); emit('transport', { type: 'toast', msg: 'saved preset ' + (i + 1) }); }
-function recallPreset(i) { if (!state.presets[i]) { emit('transport', { type: 'toast', msg: 'preset ' + (i + 1) + ' empty' }); return; } applySnapshot(state.presets[i]); emit('transport', { type: 'toast', msg: 'recalled preset ' + (i + 1) }); }
+function recallPreset(i, silent) { if (!state.presets[i]) { emit('transport', { type: 'toast', msg: 'preset ' + (i + 1) + ' empty' }); return; } applySnapshot(state.presets[i]); if (!silent) emit('transport', { type: 'toast', msg: 'recalled preset ' + (i + 1) }); }
 function updatePresetUI() { document.querySelectorAll('.ps').forEach((b) => { const btn = /** @type {HTMLElement} */ (b); b.classList.toggle('filled', !!state.presets[+btn.dataset.s - 1]); }); }
 
 // ---------- re-render EVERY widget from state (used by applySnapshot + boot) ----------
@@ -189,6 +190,38 @@ export function syncAllUI() {
   localStorage.setItem('resomance_vol', String(state.volume));
   // preset slot fill indicators
   updatePresetUI();
+}
+
+// ---------- setlist / cue sequencer UI (rebuilt on structural edits; highlight refreshed on step) ----------
+// Build the step-row editor from the sequencer's steps: each row picks a preset slot + a hold count
+// (bars or seconds) and can be removed. Kept out of syncAllUI (the setlist is not part of a look snapshot).
+function renderSetlist() {
+  const cont = document.getElementById('setSteps'); if (!cont) return;
+  const steps = sequencer.getSteps(); const cur = sequencer.getCur();
+  cont.innerHTML = '';
+  steps.forEach((st, i) => {
+    const row = document.createElement('div'); row.className = 'setStep row' + (i === cur ? ' cur' : ''); row.dataset.i = String(i); row.style.gap = '6px';
+    const num = document.createElement('span'); num.className = 'label'; num.textContent = String(i + 1); row.appendChild(num);
+    const pl = document.createElement('label'); pl.className = 'chk'; pl.appendChild(document.createTextNode('preset '));
+    const psel = document.createElement('select');
+    for (let p = 0; p < 8; p++) { const o = document.createElement('option'); o.value = String(p); o.textContent = String(p + 1); psel.appendChild(o); }
+    psel.value = String(st.preset); psel.addEventListener('change', () => sequencer.setStepPreset(i, parseInt(psel.value, 10)));
+    pl.appendChild(psel); row.appendChild(pl);
+    const hl = document.createElement('label'); hl.className = 'chk'; hl.appendChild(document.createTextNode('hold '));
+    const hin = document.createElement('input'); hin.type = 'number'; hin.min = '0'; hin.max = '512'; hin.value = String(st.hold); hin.style.width = '52px';
+    hin.addEventListener('change', () => sequencer.setStepHold(i, parseInt(hin.value, 10) || 0));
+    hl.appendChild(hin); row.appendChild(hl);
+    const unit = document.createElement('span'); unit.className = 'label'; unit.textContent = sequencer.getUnit(); row.appendChild(unit);
+    const del = document.createElement('button'); del.className = 'setDel'; del.textContent = '×'; del.title = 'remove step'; del.addEventListener('click', () => sequencer.removeStep(i)); row.appendChild(del);
+    cont.appendChild(row);
+  });
+}
+// Refresh the transport chrome (start/stop label, unit seg, step readout) + the current-step highlight.
+function refreshSetUI() {
+  const sb = document.getElementById('setStart'); if (sb) { sb.textContent = sequencer.isRunning() ? '■ stop' : '▶ start'; sb.classList.toggle('on', sequencer.isRunning()); }
+  const seg = document.getElementById('setUnitSeg'); if (seg) [...seg.children].forEach((b) => b.classList.toggle('on', /** @type {HTMLElement} */ (b).dataset.u === sequencer.getUnit()));
+  const info = document.getElementById('setInfo'); if (info) { const s = sequencer.getSteps(); const c = sequencer.getCur(); info.textContent = s.length ? (sequencer.isRunning() && c >= 0 ? 'step ' + (c + 1) + '/' + s.length : s.length + ' steps') : 'empty'; }
+  const cont = document.getElementById('setSteps'); if (cont) [...cont.children].forEach((r, i) => r.classList.toggle('cur', i === sequencer.getCur()));
 }
 
 // ---------- wire every panel + input + hotkey (called once from boot) ----------
@@ -330,6 +363,19 @@ export function initControls() {
   automation.setApplyParam(applyParam);
   refreshAutoUI();
 
+  // setlist / cue sequencer: an ordered list of preset slots that auto-advances on bar counts or
+  // seconds (hold 0 = manual), or is stepped one-key with [ / ]. Preset recall is injected silently
+  // (the sequencer emits its own step toast); main.js drives onBar()/tick() for advancement.
+  const setToggle = document.getElementById('setToggle'), setPanel = document.getElementById('setPanel');
+  if (setToggle && setPanel) setToggle.addEventListener('click', () => (setPanel.style.display = setPanel.style.display === 'none' ? 'flex' : 'none'));
+  const setStart = document.getElementById('setStart'); if (setStart) setStart.addEventListener('click', () => sequencer.toggle());
+  const setAdd = document.getElementById('setAdd'); if (setAdd) setAdd.addEventListener('click', () => sequencer.addStep());
+  const setUnitSeg = document.getElementById('setUnitSeg');
+  if (setUnitSeg) setUnitSeg.addEventListener('click', (e) => { const b = /** @type {HTMLElement | null} */ (/** @type {HTMLElement} */ (e.target).closest('button[data-u]')); if (b) sequencer.setUnit(b.dataset.u); });
+  sequencer.setRecall((i) => recallPreset(i, true));
+  on('transport', (e) => { if (e.type === 'seqEdit') { renderSetlist(); refreshSetUI(); } else if (e.type === 'seqState') refreshSetUI(); });
+  renderSetlist(); refreshSetUI();
+
   // keyboard: player keys -> pb, display keys -> ui, scene/look keys -> local
   window.addEventListener('keydown', (e) => {
     if (e.key === '?') { toggleHelp(); return; }
@@ -353,6 +399,8 @@ export function initControls() {
     if (e.key === 'a' || e.key === 'A') pb.setABPoint();
     if (e.key === 'm') pb.dropCue(); else if (e.key === 'M') pb.clearCues();
     if (e.key === 'l') bindCurrentTrackLook(); else if (e.key === 'L') unbindCurrentTrackLook();
+    // setlist step: ] next · [ prev (one-key stepping; auto-starts the set)
+    if (e.key === ']') sequencer.nextStep(); else if (e.key === '[') sequencer.prevStep();
     poke();                                         // any other key counts as activity
   });
 

@@ -13,6 +13,7 @@ import { initUI, fatal, updateMeters, updateSeek } from './ui.js';
 import { initControls, applyModeUI, applyScenePalette } from './controls.js';
 import { postFrame, runProjection } from './projection.js';
 import * as automation from './automation.js';
+import * as sequencer from './sequencer.js';
 
 // ?projection=1 boots a pristine, UI-free renderer driven by a BroadcastChannel feed from the
 // controller window (see projection.js). Otherwise the normal controller boot runs below.
@@ -45,6 +46,7 @@ let lastUI = 0, lastFrame = 0, fpsEMA = 0;
 let bpm = 0, paletteShift = 0, prevBeat = 0, shockStart = -10; const beatTimes = [];   // beat-aware palette shift + shockwave origin
 let beatPulse = false;   // one-frame true when a new kick onset is detected (drives beat-synced auto-mix)
 let beatPhase = 0;       // bar-length beat-grid phase [0..1) locked to BPM, soft-snapped to kick onsets (exposed as u_beatPhase)
+let prevBeatPhase = 0;   // previous-frame beatPhase, to detect bar boundaries (phase wrap) for the setlist sequencer
 let prevDrop = 0;        // previous-frame audio.drop, for rising-edge detection of a fresh drop
 function frame(now) {
   const time = (now - state.bootT0) / 1000;   // shared epoch (state.bootT0) — same clock as controls.js auto-mix timer
@@ -64,6 +66,9 @@ function frame(now) {
   beatPhase += (dt / 1000) * ((bpm || 120) / 60) / 4;
   if (beatPulse) { let err = Math.round(beatPhase * 4) / 4 - beatPhase; if (err > 0.125) err -= 0.25; else if (err < -0.125) err += 0.25; beatPhase += err * 0.35; }
   beatPhase -= Math.floor(beatPhase);
+  // setlist sequencer: advance on bar boundaries (phase wrap) or elapsed seconds, only while audio plays
+  const barWrapped = beatPhase < prevBeatPhase; prevBeatPhase = beatPhase;
+  if (pb.isPlaying()) { if (barWrapped) sequencer.onBar(); sequencer.tick(dt / 1000); }
   if (state.beatShiftOn) paletteShift += dt * 0.001 * ((bpm || 100) / 60 * 0.10 + audio.bands.level * 0.16);
   // drop-triggered scene cut: on a detected drop edge, immediately kick off a crossfade to the next
   // scene so auto-mix feels arranged to the music (only when drop-detect + auto-mix are on and no

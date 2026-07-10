@@ -112,6 +112,12 @@
   .seekMark.cue { width: 3px; background: #5ad6ff; box-shadow: 0 0 5px rgba(90,214,255,.85); cursor: pointer; pointer-events: auto; }
 .chk { display:inline-flex; align-items:center; gap:6px; cursor:pointer; pointer-events:auto; font-size:11px; color:#cdd6ff; }
   .chk input { accent-color:#8a7bff; }
+  /* setlist / cue sequencer step rows */
+  input[type=number]{ pointer-events:auto; background: rgba(20,26,48,.8); color:#dfe6ff; border:1px solid rgba(150,180,255,.3); border-radius:8px; padding:5px 6px; font:inherit; font-size:12px; }
+  .setStep { padding:3px 5px; border-radius:8px; border:1px solid transparent; }
+  .setStep.cur { border-color:rgba(140,200,255,.6); background:rgba(90,140,255,.14); box-shadow:0 0 8px rgba(110,150,255,.35); }
+  button.setDel { padding:5px 9px; font-size:12px; opacity:.7; }
+  button.setDel:hover { opacity:1; }
   /* mobile / touch: larger hit targets and a tighter, stacked HUD on small screens */
   @media (max-width: 720px){
     #ui { padding: 10px; }
