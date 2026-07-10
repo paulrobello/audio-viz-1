@@ -107,7 +107,7 @@ function setStyle(s) { state.curStyle = s; state.scenePalette[state.curMode] = s
 function cycleStyle(dir) { setStyle((state.curStyle + dir + 5) % 5); }
 // push the live per-scene look (state.look) back into the six look sliders
 function syncLookSliders() {
-  for (const k of ['feedback', 'swirl', 'glow', 'vig', 'ca', 'grain', 'smear']) { const el = /** @type {HTMLInputElement} */ (document.getElementById('lk' + k.charAt(0).toUpperCase() + k.slice(1))); if (el) el.value = state.look[k]; }
+  for (const k of ['feedback', 'swirl', 'glow', 'vig', 'ca', 'grain', 'smear', 'kaleido']) { const el = /** @type {HTMLInputElement} */ (document.getElementById('lk' + k.charAt(0).toUpperCase() + k.slice(1))); if (el) el.value = state.look[k]; }
 }
 function setRing(on) { state.ringOn = on; ringChk.checked = on; localStorage.setItem('resomance_ring', on ? '1' : '0'); }
 
@@ -202,7 +202,7 @@ export function initControls() {
 
   // look panel: feedback / swirl / glow / vig / ca / grain sliders, persisted like volume
   lookToggle.addEventListener('click', () => (lookPanel.style.display = lookPanel.style.display === 'none' ? 'flex' : 'none'));
-  const LK = [['lkFeedback', 'feedback'], ['lkSwirl', 'swirl'], ['lkGlow', 'glow'], ['lkVig', 'vig'], ['lkCa', 'ca'], ['lkGrain', 'grain'], ['lkSmear', 'smear']];
+  const LK = [['lkFeedback', 'feedback'], ['lkSwirl', 'swirl'], ['lkGlow', 'glow'], ['lkVig', 'vig'], ['lkCa', 'ca'], ['lkGrain', 'grain'], ['lkSmear', 'smear'], ['lkKaleido', 'kaleido']];
   LK.forEach(([id, key]) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.addEventListener('input', () => { state.look[key] = parseFloat(el.value); localStorage.setItem('resomance_look', JSON.stringify(state.look)); localStorage.setItem('resomance_scene_look', JSON.stringify(state.sceneLook)); }); });
 
   // user shader: paste a vec3 scene body, compiled into the scene program at runtime (compile errors reported)

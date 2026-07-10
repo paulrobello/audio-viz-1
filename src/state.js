@@ -28,14 +28,14 @@ export const state = {
     return a.map(Number);
   })(),
   look: Object.assign(
-    { feedback: 0.9, swirl: 0.004, glow: 0.06, vig: 0, ca: 0, grain: 0, smear: 0 },
+    { feedback: 0.9, swirl: 0.004, glow: 0.06, vig: 0, ca: 0, grain: 0, smear: 0, kaleido: 0 },
     (() => { try { return JSON.parse(localStorage.getItem('resomance_look') ?? 'null') || {}; } catch (_) { return {}; } })(),
   ),
   // per-scene look params (feedback/swirl/glow/vig/ca/grain), one slot per scene. Seeded from
   // the legacy global look so existing users see their look on every scene initially; edited
   // sliders write back here. state.look is pointed at the current scene's slot (see fixup below).
   sceneLook: (() => {
-    const base = { feedback: 0.9, swirl: 0.004, glow: 0.06, vig: 0, ca: 0, grain: 0, smear: 0 };
+    const base = { feedback: 0.9, swirl: 0.004, glow: 0.06, vig: 0, ca: 0, grain: 0, smear: 0, kaleido: 0 };
     let gl = {};
     try { gl = JSON.parse(localStorage.getItem('resomance_look') ?? 'null') || {}; } catch (_) {}
     let arr = null;

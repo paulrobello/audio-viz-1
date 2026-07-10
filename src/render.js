@@ -51,7 +51,7 @@ let pendingShot = false;  // screenshot queued by requestScreenshot(), captured 
  */
 export function initRender() {
   U = buildSceneU(programs.scene);
-  UC = { tex: uni(programs.copy, 'u_tex'), bloom: uni(programs.copy, 'u_bloom'), res: uni(programs.copy, 'u_res'), bloomAmt: uni(programs.copy, 'u_bloomAmt'), vig: uni(programs.copy, 'u_vig'), ca: uni(programs.copy, 'u_ca'), grain: uni(programs.copy, 'u_grain'), beat: uni(programs.copy, 'u_beat'), time: uni(programs.copy, 'u_time') };
+  UC = { tex: uni(programs.copy, 'u_tex'), bloom: uni(programs.copy, 'u_bloom'), res: uni(programs.copy, 'u_res'), bloomAmt: uni(programs.copy, 'u_bloomAmt'), vig: uni(programs.copy, 'u_vig'), ca: uni(programs.copy, 'u_ca'), grain: uni(programs.copy, 'u_grain'), beat: uni(programs.copy, 'u_beat'), time: uni(programs.copy, 'u_time'), kaleido: uni(programs.copy, 'u_kaleido') };
   UB = { tex: uni(programs.bright, 'u_tex'), res: uni(programs.bright, 'u_res'), thresh: uni(programs.bright, 'u_thresh') };
   UBL = { tex: uni(programs.blur, 'u_tex'), res: uni(programs.blur, 'u_res'), dir: uni(programs.blur, 'u_dir') };
   UM = { cur: uni(programs.smear, 'u_cur'), prev: uni(programs.smear, 'u_prev'), k: uni(programs.smear, 'u_k'), res: uni(programs.smear, 'u_res') };
@@ -167,6 +167,7 @@ export function renderFrame(params) {
   gl.uniform1i(UC.tex, 0); gl.uniform1i(UC.bloom, 1); gl.uniform2f(UC.res, targets.W, targets.H);
   gl.uniform1f(UC.bloomAmt, 0.30 + (reducedMotion ? audio.beat * 0.15 : audio.beat * 0.55));
   gl.uniform1f(UC.vig, look.vig); gl.uniform1f(UC.ca, look.ca); gl.uniform1f(UC.grain, look.grain); gl.uniform1f(UC.beat, reducedMotion ? audio.beat * 0.2 : audio.beat); gl.uniform1f(UC.time, time);
+  gl.uniform1f(UC.kaleido, look.kaleido || 0);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (pendingShot) {
     pendingShot = false;   // capture right after the copy pass so the buffer is valid
