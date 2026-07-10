@@ -1,11 +1,12 @@
 # RESOMANCE
 
 A mind-bending, audio-reactive visualizer that runs entirely in the browser via
-WebGL2. It analyzes a local audio file, a pasted URL/stream, or a built-in synthetic
-demo and drives GPU-rendered scenes — a kaleidoscopic fractal field, an epic
-hyperspace-warp tunnel, liquid plasma, a spiral vortex, an audio-reactive
-terrain, an audio-reactive particle galaxy, and a user-pasted shader — with phosphor-style feedback trails, a
-circular FFT spectrum ring, beat detection, and a master volume control.
+WebGL2. It analyzes a local audio file, a pasted URL/stream, a microphone, or a
+built-in synthetic demo and drives eight GPU-rendered scenes — a kaleidoscopic
+fractal field, an epic hyperspace-warp tunnel, liquid plasma, a spiral vortex, an
+audio-reactive terrain, a spiral particle galaxy, a Chladni-plate cymatics field,
+and a user-pasted shader — with phosphor-style feedback trails, a circular FFT
+spectrum ring, beat and musical-key detection, and a master volume control.
 
 Live sources include local files, a pasted URL/stream, the built-in demo, and a
 microphone/line-in. A VJ can crossfade between tracks, record a clip with sound
@@ -39,18 +40,25 @@ build step — but runtime behavior is unchanged.
   paste a URL/stream. The full queue and your position are remembered across
   reloads and resume on first click.
 - **Demo synth** — built-in generative audio so it animates with no file loaded.
-- **Scene** — `1` Fractal · `2` Tunnel · `3` Plasma · `4` Vortex · `5` Terrain · `6` User
+- **Scene** — `1` Fractal · `2` Tunnel · `3` Plasma · `4` Vortex · `5` Terrain ·
+  `6` User · `7` Galaxy · `8` Cymatics.
 - **Palette** — Aether / Plasma Tomb / Cold Circuit / Ember Bloom / Custom; each
-  scene remembers its own.
-- **Transport** — shuffle + repeat (off / all / one); `←`/`→` skip.
-- **Look panel** — feedback / swirl / glow + vignette / chroma / grain post-FX,
-  a reactivity router (kick/snare/hat/bass → swirl/glow/feedback), and 8 named
-  look presets (`Shift+1`–`8` recall, `Ctrl+Shift+1`–`8` save).
+  scene remembers its own. `P` cycles palettes.
+- **Transport** — shuffle + repeat (off / all / one); `←`/`→` skip; optional
+  track crossfade. Mark an A-B loop (`A`) and drop cue points (`M`) on the seek bar.
+- **Look panel** — feedback / swirl / glow, long-exposure **smear**, a global
+  **kaleidoscope**, vignette / chroma / grain post-FX, a custom `.cube` / PNG
+  **LUT** color grade, a reactivity router (kick/snare/hat/bass →
+  swirl/glow/feedback), and 8 named look presets (`Shift+1`–`8` recall,
+  `Ctrl+Shift+1`–`8` save). Look parameters are remembered per scene.
 - **User shader** — paste your own `vec3` GLSL body (`uv`, `u_bass`, `u_mid`,
-  `u_treble`, `u_beat`, `u_snare`, `u_hat`, `palette()`, `fbm()`, `u_time`) for a
-  custom scene; compile errors are reported.
-- **Auto-mix / auto-gain / beat-shift** — beat-synced scene crossfades,
-  loudness-normalized reactivity, and tempo-driven palette rotation.
+  `u_treble`, `u_beat`, `u_beatPhase`, `u_key`, `u_chroma[12]`, `u_snare`,
+  `u_hat`, `palette()`, `fbm()`, `u_time`) for a custom scene; compile errors are
+  reported.
+- **Reactive analysis** — auto-mix (beat-synced scene crossfades), auto-gain
+  (loudness-normalized reactivity), beat-shift (tempo-driven palette rotation),
+  drop detection (build-up/drop-triggered intensity and scene cuts), and stereo
+  width (left/right spatial reactivity).
 - **Spectrum ring** — `R` toggles the circular FFT overlay
 - **Camera** — drag to orbit; pinch-zoom / two-finger orbit on touch.
 - **Volume** — slider (persists); the visualizer reads the pre-volume signal so it
@@ -59,12 +67,52 @@ build step — but runtime behavior is unchanged.
 
 ## How it works
 
-A single fullscreen fragment shader raymarches / synthesizes one of six scenes each
-frame (the 6th is a user-pasted shader compiled at runtime). Audio is captured with
-the Web Audio `AnalyserNode` (FFT 2048); bass / mid / treble bands, spectral
-centroid, and a bass-energy-flux beat detector feed shader uniforms. A GPU
-ping-pong framebuffer provides feedback trails, and a 256-bin R8 texture drives the
-spectrum ring. The whole thing is built by Vite from modular source under `src/` into a single
+A single fullscreen fragment shader raymarches or synthesizes one of eight scenes
+each frame; the User scene (`6`) is a user-pasted shader compiled at runtime. Audio
+is captured with the Web Audio `AnalyserNode` (FFT 2048): perceptual (mel/log)
+bass / mid / treble bands, spectral centroid, spectral-flux kick/snare/hat onsets, a
+12-bin chromagram with key estimate, a build-up/drop detector, and a left/right
+channel split (stereo width) feed the shader uniforms. A GPU ping-pong framebuffer
+provides the phosphor feedback trails, and a 256-bin R8 texture drives the spectrum
+ring.
+
+The scene is composited through an optional long-exposure smear, a bloom
+(bright-pass + separable blur), and a final tonemap pass that also applies the
+kaleidoscope fold, custom LUT grade, and vignette / chroma / grain post-FX.
+
+```mermaid
+graph LR
+    Audio[Audio source<br/>file / URL / mic / demo]
+    Analyser[AnalyserNode<br/>FFT · L/R split]
+    Uniforms[Shader uniforms<br/>bands · onsets · chroma/key · drop · stereo]
+    Scene[Scene pass<br/>raymarch / synthesize<br/>+ phosphor feedback]
+    Smear[Long-exposure smear]
+    Bloom[Bright-pass + blur]
+    Composite[Composite<br/>tonemap · kaleidoscope · LUT · vignette/chroma/grain]
+    Screen[Canvas]
+
+    Audio --> Analyser --> Uniforms --> Scene
+    Scene --> Smear --> Bloom --> Composite --> Screen
+    Scene -. ping-pong feedback .-> Scene
+
+    class Audio external
+    class Analyser info
+    class Uniforms warning
+    class Scene primary
+    class Smear,Bloom active
+    class Composite success
+    class Screen neutral
+
+    classDef primary fill:#e65100,stroke:#ff9800,stroke-width:3px,color:#ffffff
+    classDef active fill:#1b5e20,stroke:#4caf50,stroke-width:2px,color:#ffffff
+    classDef success fill:#2e7d32,stroke:#66bb6a,stroke-width:2px,color:#ffffff
+    classDef warning fill:#ff6f00,stroke:#ffa726,stroke-width:2px,color:#ffffff
+    classDef info fill:#0d47a1,stroke:#2196f3,stroke-width:2px,color:#ffffff
+    classDef external fill:#4a148c,stroke:#9c27b0,stroke-width:2px,color:#ffffff
+    classDef neutral fill:#37474f,stroke:#78909c,stroke-width:2px,color:#ffffff
+```
+
+The whole thing is built by Vite from modular source under `src/` into a single
 self-contained `index.html` PWA — one file at runtime, no external network
 dependencies.
 
