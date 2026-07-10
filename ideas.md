@@ -81,7 +81,7 @@ projection, capture).
 
 ### Look & rendering
 - [x] **Global kaleidoscope / mirror post-FX** — Add an N-fold symmetry pass in the composite stage that applies to *any* scene (not just the fractal's built-in IFS), exposed as a beat-reactive look knob for instant mandala-style output on Tunnel/Plasma/Galaxy. (effort: medium)
-- [ ] **Custom LUT color grading** — Let users drop in a `.cube` or PNG LUT applied in the tonemap/copy pass, so a look can match a film grade or brand palette beyond the five built-in palettes. (effort: medium)
+- [x] **Custom LUT color grading** — Let users drop in a `.cube` or PNG LUT applied in the tonemap/copy pass, so a look can match a film grade or brand palette beyond the five built-in palettes. (effort: medium)
 - [x] **Motion-blur / long-exposure smear toggle** — Accumulate a velocity-weighted temporal trail distinct from the existing phosphor feedback, for a smoother cinematic long-exposure look on slow passages. (effort: medium)
 
 ### Audio analysis & reactivity

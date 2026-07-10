@@ -12,10 +12,11 @@ import { state, savePref, emit, on, snapshotLook, applySnapshot, setSyncAllUI } 
 import { audio } from './audio.js';
 import * as pb from './playback.js';
 import { toggleHelp, toggleFullscreen, toggleHideKey, isHelpOpen, isSeekFocused, poke } from './ui.js';
-import { compileUserShader, requestScreenshot } from './render.js';
+import { compileUserShader, requestScreenshot, setLut, clearLut } from './render.js';
 import { setQuality } from './gl.js';
 import { toggleRecording } from './capture.js';
-import { openProjection } from './projection.js';
+import { openProjection, broadcastLut } from './projection.js';
+import { loadLutFile } from './lut.js';
 
 // auto-mix interval clock — shares state.bootT0 (set in state.js, which loads first) so the
 // interval timer is provably on the same epoch as main.js's frame clock, not just empirically.
@@ -107,7 +108,7 @@ function setStyle(s) { state.curStyle = s; state.scenePalette[state.curMode] = s
 function cycleStyle(dir) { setStyle((state.curStyle + dir + 5) % 5); }
 // push the live per-scene look (state.look) back into the six look sliders
 function syncLookSliders() {
-  for (const k of ['feedback', 'swirl', 'glow', 'vig', 'ca', 'grain', 'smear', 'kaleido']) { const el = /** @type {HTMLInputElement} */ (document.getElementById('lk' + k.charAt(0).toUpperCase() + k.slice(1))); if (el) el.value = state.look[k]; }
+  for (const k of ['feedback', 'swirl', 'glow', 'vig', 'ca', 'grain', 'smear', 'kaleido', 'lutAmt']) { const el = /** @type {HTMLInputElement} */ (document.getElementById('lk' + k.charAt(0).toUpperCase() + k.slice(1))); if (el) el.value = state.look[k]; }
 }
 function setRing(on) { state.ringOn = on; ringChk.checked = on; localStorage.setItem('resomance_ring', on ? '1' : '0'); }
 
@@ -202,7 +203,7 @@ export function initControls() {
 
   // look panel: feedback / swirl / glow / vig / ca / grain sliders, persisted like volume
   lookToggle.addEventListener('click', () => (lookPanel.style.display = lookPanel.style.display === 'none' ? 'flex' : 'none'));
-  const LK = [['lkFeedback', 'feedback'], ['lkSwirl', 'swirl'], ['lkGlow', 'glow'], ['lkVig', 'vig'], ['lkCa', 'ca'], ['lkGrain', 'grain'], ['lkSmear', 'smear'], ['lkKaleido', 'kaleido']];
+  const LK = [['lkFeedback', 'feedback'], ['lkSwirl', 'swirl'], ['lkGlow', 'glow'], ['lkVig', 'vig'], ['lkCa', 'ca'], ['lkGrain', 'grain'], ['lkSmear', 'smear'], ['lkKaleido', 'kaleido'], ['lkLutAmt', 'lutAmt']];
   LK.forEach(([id, key]) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.addEventListener('input', () => { state.look[key] = parseFloat(el.value); localStorage.setItem('resomance_look', JSON.stringify(state.look)); localStorage.setItem('resomance_scene_look', JSON.stringify(state.sceneLook)); }); });
 
   // user shader: paste a vec3 scene body, compiled into the scene program at runtime (compile errors reported)
@@ -265,6 +266,18 @@ export function initControls() {
   // second-window / projection output: open a clean UI-free viz window synced over BroadcastChannel
   const projBtn = document.getElementById('projectToggle');
   if (projBtn) projBtn.addEventListener('click', () => openProjection());
+
+  // custom LUT color grade: load a .cube / PNG-strip LUT into the composite pass (and broadcast to
+  // the projection). Not persisted across reloads — the file is re-picked each session.
+  const lutFile = /** @type {HTMLInputElement} */ (document.getElementById('lutFile'));
+  if (lutFile) lutFile.addEventListener('change', () => {
+    const f = lutFile.files && lutFile.files[0]; if (!f) return;
+    loadLutFile(f).then((lut) => { setLut(lut.size, lut.data); broadcastLut(lut); emit('transport', { type: 'toast', msg: 'LUT loaded (' + lut.size + '³)' }); })
+      .catch((e) => emit('transport', { type: 'toast', msg: 'LUT: ' + (e && e.message || 'load failed') }));
+    lutFile.value = '';   // allow re-picking the same file
+  });
+  const lutClear = document.getElementById('lutClear');
+  if (lutClear) lutClear.addEventListener('click', () => { clearLut(); broadcastLut(null); emit('transport', { type: 'toast', msg: 'LUT cleared' }); });
 
   // keyboard: player keys -> pb, display keys -> ui, scene/look keys -> local
   window.addEventListener('keydown', (e) => {

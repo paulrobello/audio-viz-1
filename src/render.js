@@ -44,6 +44,32 @@ let UM = null;            // long-exposure smear-accumulation uniforms
 
 let pendingShot = false;  // screenshot queued by requestScreenshot(), captured at end of the next renderFrame
 
+// --- custom LUT color grade: a WebGL2 3D texture sampled in the composite pass. Held here (not gl.js)
+// because it is set/cleared at runtime from user files. Always bound to a complete texture (an identity
+// LUT when none is loaded) so the sampler3D stays valid even while u_lutOn is 0. Per-window module state:
+// the projection window has its own copy, rebuilt from a BroadcastChannel 'lut' message. ---
+let lutTex = null;
+let lutOn = false;   // true once a real LUT is loaded (else the identity is bound and gating is off)
+function uploadLut(size, data) {
+  if (!lutTex) lutTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_3D, lutTex);
+  gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA8, size, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+}
+function makeIdentityLut() {
+  const S = 2, d = new Uint8Array(S * S * S * 4); let i = 0;
+  for (let b = 0; b < S; b++) for (let g = 0; g < S; g++) for (let r = 0; r < S; r++) { d[i++] = r * 255; d[i++] = g * 255; d[i++] = b * 255; d[i++] = 255; }
+  uploadLut(S, d);
+}
+/** Install a parsed LUT ({size,data} from lut.js) as the active color grade. */
+export function setLut(size, data) { uploadLut(size, data); lutOn = true; }
+/** Remove the LUT — restore the identity so the composite is ungraded. */
+export function clearLut() { makeIdentityLut(); lutOn = false; }
+
 /**
  * Build the uniform-location caches for the scene/copy/bright/blur programs, then recompile
  * a saved user shader (localStorage 'resomance_usershader') if one exists so the saved
@@ -51,10 +77,11 @@ let pendingShot = false;  // screenshot queued by requestScreenshot(), captured 
  */
 export function initRender() {
   U = buildSceneU(programs.scene);
-  UC = { tex: uni(programs.copy, 'u_tex'), bloom: uni(programs.copy, 'u_bloom'), res: uni(programs.copy, 'u_res'), bloomAmt: uni(programs.copy, 'u_bloomAmt'), vig: uni(programs.copy, 'u_vig'), ca: uni(programs.copy, 'u_ca'), grain: uni(programs.copy, 'u_grain'), beat: uni(programs.copy, 'u_beat'), time: uni(programs.copy, 'u_time'), kaleido: uni(programs.copy, 'u_kaleido') };
+  UC = { tex: uni(programs.copy, 'u_tex'), bloom: uni(programs.copy, 'u_bloom'), res: uni(programs.copy, 'u_res'), bloomAmt: uni(programs.copy, 'u_bloomAmt'), vig: uni(programs.copy, 'u_vig'), ca: uni(programs.copy, 'u_ca'), grain: uni(programs.copy, 'u_grain'), beat: uni(programs.copy, 'u_beat'), time: uni(programs.copy, 'u_time'), kaleido: uni(programs.copy, 'u_kaleido'), lut: uni(programs.copy, 'u_lut'), lutOn: uni(programs.copy, 'u_lutOn'), lutAmt: uni(programs.copy, 'u_lutAmt') };
   UB = { tex: uni(programs.bright, 'u_tex'), res: uni(programs.bright, 'u_res'), thresh: uni(programs.bright, 'u_thresh') };
   UBL = { tex: uni(programs.blur, 'u_tex'), res: uni(programs.blur, 'u_res'), dir: uni(programs.blur, 'u_dir') };
   UM = { cur: uni(programs.smear, 'u_cur'), prev: uni(programs.smear, 'u_prev'), k: uni(programs.smear, 'u_k'), res: uni(programs.smear, 'u_res') };
+  makeIdentityLut();   // a valid 3D texture must be bound before the first composite draw (LUT gated off)
   const saved = localStorage.getItem('resomance_usershader');
   if (saved) compileUserShader(saved);
 }
@@ -164,10 +191,12 @@ export function renderFrame(params) {
   gl.useProgram(programs.copy);
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, compTex);
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, targets.bloomTexA);
-  gl.uniform1i(UC.tex, 0); gl.uniform1i(UC.bloom, 1); gl.uniform2f(UC.res, targets.W, targets.H);
+  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_3D, lutTex);
+  gl.uniform1i(UC.tex, 0); gl.uniform1i(UC.bloom, 1); gl.uniform1i(UC.lut, 2); gl.uniform2f(UC.res, targets.W, targets.H);
   gl.uniform1f(UC.bloomAmt, 0.30 + (reducedMotion ? audio.beat * 0.15 : audio.beat * 0.55));
   gl.uniform1f(UC.vig, look.vig); gl.uniform1f(UC.ca, look.ca); gl.uniform1f(UC.grain, look.grain); gl.uniform1f(UC.beat, reducedMotion ? audio.beat * 0.2 : audio.beat); gl.uniform1f(UC.time, time);
   gl.uniform1f(UC.kaleido, look.kaleido || 0);
+  gl.uniform1f(UC.lutOn, lutOn ? 1 : 0); gl.uniform1f(UC.lutAmt, look.lutAmt == null ? 1 : look.lutAmt);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   if (pendingShot) {
     pendingShot = false;   // capture right after the copy pass so the buffer is valid

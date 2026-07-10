@@ -6,18 +6,25 @@
 import { state } from './state.js';
 import { audio } from './audio.js';
 import { resize, setQuality, NBINS } from './gl.js';
-import { initRender, renderFrame } from './render.js';
+import { initRender, renderFrame, setLut, clearLut } from './render.js';
 
 const CH = 'resomance';
 let bc = null;
 let projecting = false;        // controller side: are we broadcasting to a projection window?
 let projectionWin = null;      // the opened window (to detect close + focus)
+let curLut = null;             // last LUT payload {size,data} (or null = identity); re-sent to a projection on request
 
 // ---------------- controller side ----------------
+// The LUT is a GPU texture that can't ride the per-frame message, so it's broadcast on change and
+// replayed whenever a (possibly newly-opened) projection asks for it via a 'lutreq' handshake.
+function postLut() { if (bc) bc.postMessage(curLut ? { t: 'lut', size: curLut.size, data: curLut.data } : { t: 'lut', clear: true }); }
+export function broadcastLut(payload) { curLut = payload || null; if (projecting) postLut(); }
+
 export function openProjection() {
   if (projecting) { try { projectionWin && projectionWin.focus(); } catch (_) {} return; }
   projecting = true;
   if (!bc) { try { bc = new BroadcastChannel(CH); } catch (_) { projecting = false; return; } }
+  bc.onmessage = (ev) => { if (ev.data && ev.data.t === 'lutreq') postLut(); };   // answer a projection's boot-time LUT request
   const url = location.origin + location.pathname + '?projection=1';
   projectionWin = window.open(url, 'resomance_projection', 'width=960,height=540');
   if (!projectionWin) projecting = false;   // popup blocked
@@ -47,14 +54,19 @@ export function runProjection() {
   audio.freq = new Uint8Array(NBINS);   // spectrum-upload source, filled from the broadcast frame (no AudioContext here)
   let last = null;
   try { bc = new BroadcastChannel(CH); } catch (_) { bc = null; }
-  if (bc) bc.onmessage = (ev) => {
-    const m = ev.data;
-    if (!m || m.t !== 'f') return;
-    last = m;
-    state.curStyle = m.style; state.look = m.look; state.router = m.router; state.customPal = m.customPal;
-    state.ringOn = m.ring; state.reducedMotion = m.reducedMotion;
-    if (m.qualIdx !== state.qualIdx) setQuality(m.qualIdx);   // update raymarch steps when the controller changes quality
-  };
+  if (bc) {
+    bc.onmessage = (ev) => {
+      const m = ev.data;
+      if (!m) return;
+      if (m.t === 'lut') { if (m.clear) clearLut(); else setLut(m.size, m.data); return; }   // rebuild the projection's LUT texture from the controller
+      if (m.t !== 'f') return;
+      last = m;
+      state.curStyle = m.style; state.look = m.look; state.router = m.router; state.customPal = m.customPal;
+      state.ringOn = m.ring; state.reducedMotion = m.reducedMotion;
+      if (m.qualIdx !== state.qualIdx) setQuality(m.qualIdx);   // update raymarch steps when the controller changes quality
+    };
+    bc.postMessage({ t: 'lutreq' });   // ask the controller to (re)send the current LUT on boot
+  }
   function loop() {
     requestAnimationFrame(loop);
     if (!last) return;

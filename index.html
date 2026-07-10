@@ -141,6 +141,13 @@
         <label class="chk" title="Long-exposure motion smear — a smooth cinematic trail distinct from feedback; eases off on beats so hits stay crisp">smear <input type="range" id="lkSmear" min="0" max="0.92" step="0.01" value="0" style="width:120px;"></label>
         <label class="chk" title="Kaleidoscope — N-fold mirror symmetry over any scene, slowly rotating and kicked on the beat (0 = off)">kaleido <input type="range" id="lkKaleido" min="0" max="12" step="1" value="0" style="width:120px;"></label>
         <div class="row" style="gap:7px; flex-wrap:wrap; align-items:center;">
+          <span class="label" title="Custom color-grade LUT: a .cube file or a horizontal-strip PNG (width = height²)">LUT grade</span>
+          <label class="btn" for="lutFile" title="Load a .cube or PNG-strip LUT">⤓ LUT</label>
+          <input type="file" id="lutFile" accept=".cube,image/png,image/*" />
+          <button id="lutClear" title="Remove the LUT (ungraded)">clear</button>
+          <label class="chk" title="How much of the LUT grade to blend in">amount <input type="range" id="lkLutAmt" min="0" max="1" step="0.01" value="1" style="width:100px;"></label>
+        </div>
+        <div class="row" style="gap:7px; flex-wrap:wrap; align-items:center;">
           <span class="label" title="Map each detected drum hit to a look parameter it pulses (none / swirl / glow / feedback)">route</span>
           <label class="chk" title="What the kick drum pulses (none / swirl / glow / feedback)">kick <select id="rtKick"></select></label>
           <label class="chk" title="What the snare pulses (none / swirl / glow / feedback)">snare <select id="rtSnare"></select></label>

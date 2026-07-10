@@ -7,6 +7,8 @@ uniform vec2 u_res;
 uniform float u_bloomAmt;
 uniform float u_vig, u_ca, u_grain, u_beat, u_time;   // optional post-FX (vignette / chromatic aberration / film grain), beat-reactive
 uniform float u_kaleido;   // N-fold kaleidoscope segments (0 = off) — mirror symmetry applied to ANY scene
+uniform highp sampler3D u_lut;   // custom color-grade LUT (identity when none loaded)
+uniform float u_lutOn, u_lutAmt;   // LUT enable + blend amount
 vec3 tonemap(vec3 x){ return (x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14); }   // ACES-approx curve (unclamped; hue handled in main)
 float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 // N-fold mirror fold of the sampling UV about the frame centre (aspect-corrected so wedges stay
@@ -37,6 +39,7 @@ void main(){
   vec3 hue = c * (tonemap(vec3(l)).x / max(l, 1e-4));
   c = clamp(mix(perCh, hue, 0.65), 0.0, 1.0);   // favour hue-preserving highlights, keep a per-channel safety net
   c = pow(c, vec3(0.4545));
+  if(u_lutOn > 0.5){ vec3 g = texture(u_lut, clamp(c, 0.0, 1.0)).rgb; c = mix(c, g, u_lutAmt); }   // custom LUT color grade
   float rs = length(suv-0.5);   // screen-space vignette radius (independent of the kaleidoscope fold)
   c *= mix(0.78, 1.0, smoothstep(1.15, 0.35, rs));   // existing subtle base vignette
   c *= mix(1.0, 0.2, u_vig*(0.7+0.3*u_beat)*smoothstep(0.25, 0.85, rs));   // optional beat-reactive vignette
