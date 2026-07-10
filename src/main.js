@@ -12,6 +12,7 @@ import { cam, initCamera } from './camera.js';
 import { initUI, fatal, updateMeters, updateSeek } from './ui.js';
 import { initControls, applyModeUI, applyScenePalette } from './controls.js';
 import { postFrame, runProjection } from './projection.js';
+import * as automation from './automation.js';
 
 // ?projection=1 boots a pristine, UI-free renderer driven by a BroadcastChannel feed from the
 // controller window (see projection.js). Otherwise the normal controller boot runs below.
@@ -52,6 +53,7 @@ function frame(now) {
   analyze(); resize();
   pb.checkABLoop();   // A-B loop: jump B→A when armed
   pb.checkCrossfade();   // seamless track crossfade pre-roll
+  automation.tick();   // automation timeline: replay recorded look/router tweaks at the track's timecode
   beatPulse = false;
   // beat-aware palette rotation: estimate BPM from kick onsets, advance the phase shift with tempo + energy
   if (audio.beat > prevBeat + 0.5) { beatPulse = true; beatTimes.push(time); shockStart = time; if (beatTimes.length > 12) beatTimes.shift();
