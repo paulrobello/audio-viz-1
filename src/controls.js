@@ -11,6 +11,7 @@
 import { state, savePref, emit, on, snapshotLook, applySnapshot, setSyncAllUI } from './state.js';
 import { audio } from './audio.js';
 import * as pb from './playback.js';
+import * as automation from './automation.js';
 import { toggleHelp, toggleFullscreen, toggleHideKey, isHelpOpen, isSeekFocused, poke } from './ui.js';
 import { compileUserShader, requestScreenshot, setLut, clearLut } from './render.js';
 import { setQuality } from './gl.js';
@@ -114,6 +115,29 @@ function syncLookSliders() {
 }
 function setRing(on) { state.ringOn = on; ringChk.checked = on; localStorage.setItem('resomance_ring', on ? '1' : '0'); }
 
+// map each reactivity-router source to its <select> id (used by cycleRouter + automation replay)
+const RT_ID = { kick: 'rtKick', snare: 'rtSnare', hat: 'rtHat', bass: 'rtBass' };
+// apply one automation-recorded param (look.<slider> or router.<src>) to state + its widget.
+// Registered with automation.setApplyParam so replay drives both the live state and the DOM control.
+function applyParam(/** @type {string} */ p, /** @type {number | string} */ v) {
+  if (p.startsWith('look.')) {
+    const k = p.slice(5);
+    if (!(k in state.look)) return;
+    state.look[k] = Number(v);
+    const el = /** @type {HTMLInputElement | null} */ (document.getElementById('lk' + k.charAt(0).toUpperCase() + k.slice(1)));
+    if (el) el.value = String(v);
+    localStorage.setItem('resomance_look', JSON.stringify(state.look));
+    localStorage.setItem('resomance_scene_look', JSON.stringify(state.sceneLook));
+  } else if (p.startsWith('router.')) {
+    const src = p.slice(7);
+    if (!(src in state.router)) return;
+    state.router[src] = String(v);
+    const sel = /** @type {HTMLSelectElement | null} */ (document.getElementById(RT_ID[src]));
+    if (sel) sel.value = String(v);
+    localStorage.setItem('resomance_router', JSON.stringify(state.router));
+  }
+}
+
 // ---------- presets (snapshot slots), recalled with Shift+1..8 ----------
 while (state.presets.length < 8) state.presets.push(null);
 function savePreset(i) { state.presets[i] = snapshotLook(); savePref('resomance_presets', state.presets); updatePresetUI(); emit('transport', { type: 'toast', msg: 'saved preset ' + (i + 1) }); }
@@ -208,7 +232,7 @@ export function initControls() {
   // look panel: feedback / swirl / glow / vig / ca / grain sliders, persisted like volume
   lookToggle.addEventListener('click', () => (lookPanel.style.display = lookPanel.style.display === 'none' ? 'flex' : 'none'));
   const LK = [['lkFeedback', 'feedback'], ['lkSwirl', 'swirl'], ['lkGlow', 'glow'], ['lkVig', 'vig'], ['lkCa', 'ca'], ['lkGrain', 'grain'], ['lkSmear', 'smear'], ['lkKaleido', 'kaleido'], ['lkLutAmt', 'lutAmt']];
-  LK.forEach(([id, key]) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.addEventListener('input', () => { state.look[key] = parseFloat(el.value); localStorage.setItem('resomance_look', JSON.stringify(state.look)); localStorage.setItem('resomance_scene_look', JSON.stringify(state.sceneLook)); }); });
+  LK.forEach(([id, key]) => { const el = /** @type {HTMLInputElement} */ (document.getElementById(id)); el.addEventListener('input', () => { state.look[key] = parseFloat(el.value); localStorage.setItem('resomance_look', JSON.stringify(state.look)); localStorage.setItem('resomance_scene_look', JSON.stringify(state.sceneLook)); automation.recordParam('look.' + key, state.look[key]); }); });
 
   // user shader: paste a vec3 scene body, compiled into the scene program at runtime (compile errors reported)
   shaderToggle.addEventListener('click', () => (shaderPanel.style.display = shaderPanel.style.display === 'none' ? 'flex' : 'none'));
@@ -225,15 +249,15 @@ export function initControls() {
   [['rtKick', 'kick'], ['rtSnare', 'snare'], ['rtHat', 'hat'], ['rtBass', 'bass']].forEach(([id, src]) => {
     const sel = /** @type {HTMLSelectElement} */ (document.getElementById(id));
     RT_OPTS.forEach((o) => { const op = document.createElement('option'); op.value = o; op.textContent = o; sel.appendChild(op); });
-    sel.addEventListener('change', () => { state.router[src] = sel.value; localStorage.setItem('resomance_router', JSON.stringify(state.router)); });
+    sel.addEventListener('change', () => { state.router[src] = sel.value; localStorage.setItem('resomance_router', JSON.stringify(state.router)); automation.recordParam('router.' + src, sel.value); });
   });
-  // keyboard nudge for a router source's target (none→swirl→glow→feedback), mirrored into the select UI + toasted
-  const RT_ID = { kick: 'rtKick', snare: 'rtSnare', hat: 'rtHat', bass: 'rtBass' };
+  // keyboard nudge for a router source's target (none→swirl→glow→feedback), mirrored into the select UI + toasted (RT_ID is module-scope)
   function cycleRouter(src, dir) {
     const cur = RT_OPTS.indexOf(state.router[src]);
     const next = RT_OPTS[((cur < 0 ? 0 : cur) + dir + RT_OPTS.length) % RT_OPTS.length];
     state.router[src] = next;
     localStorage.setItem('resomance_router', JSON.stringify(state.router));
+    automation.recordParam('router.' + src, next);
     const sel = /** @type {HTMLSelectElement} */ (document.getElementById(RT_ID[src])); if (sel) sel.value = next;
     emit('transport', { type: 'toast', msg: src + ' → ' + next });
   }
@@ -286,6 +310,25 @@ export function initControls() {
   });
   const lutClear = document.getElementById('lutClear');
   if (lutClear) lutClear.addEventListener('click', () => { clearLut(); broadcastLut(null); emit('transport', { type: 'toast', msg: 'LUT cleared' }); });
+
+  // automation timeline: record look + router tweaks against the current track's timecode and replay them on re-listen.
+  // The record writer (applyParam) is registered so replay drives both state and the DOM; recordParam is called inline
+  // from the slider/router handlers above. The readout reflects record state + this track's point count.
+  const autoRecBtn = document.getElementById('autoRec');
+  const autoReplayChk = /** @type {HTMLInputElement} */ (document.getElementById('autoReplay'));
+  const autoClearBtn = document.getElementById('autoClear');
+  const autoInfo = document.getElementById('autoInfo');
+  function refreshAutoUI() {
+    if (autoRecBtn) { autoRecBtn.classList.toggle('rec', automation.isRecording()); autoRecBtn.textContent = automation.isRecording() ? '■ rec' : '● rec'; }
+    if (autoReplayChk) autoReplayChk.checked = automation.isReplayOn();
+    if (autoInfo) { const i = automation.laneInfo(); autoInfo.textContent = automation.isRecording() ? 'recording…' : (i.has ? i.count + ' pts' : ''); }
+  }
+  if (autoRecBtn) autoRecBtn.addEventListener('click', () => automation.toggleRecording());
+  if (autoReplayChk) autoReplayChk.addEventListener('change', () => automation.setReplay(autoReplayChk.checked));
+  if (autoClearBtn) autoClearBtn.addEventListener('click', () => automation.clearLane());
+  on('transport', (e) => { if (e.type === 'autoState' || e.type === 'trackLoaded') refreshAutoUI(); });
+  automation.setApplyParam(applyParam);
+  refreshAutoUI();
 
   // keyboard: player keys -> pb, display keys -> ui, scene/look keys -> local
   window.addEventListener('keydown', (e) => {

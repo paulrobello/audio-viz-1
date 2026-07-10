@@ -76,7 +76,7 @@ projection, capture).
 - [ ] **Gamepad / controller navigation** — Read the Gamepad API so a wireless controller can drive camera orbit, scene/preset switching, and look nudges from across the room, useful when the laptop is out of reach during a set. (effort: small)
 
 ### Automation & sequencing
-- [ ] **Automation timeline / parameter recording** — Record look-slider and router tweaks against the track's timecode and replay them on re-listen, so a rehearsed pass replays itself synced to the song instead of being performed live every time. (effort: large)
+- [x] **Automation timeline / parameter recording** — Record look-slider and router tweaks against the track's timecode and replay them on re-listen, so a rehearsed pass replays itself synced to the song instead of being performed live every time. (effort: large)
 - [ ] **Setlist / cue sequencer** — An ordered list of look presets that auto-advance on bar counts or timecodes (or one-key step), so an entire set can be pre-programmed and stepped through rather than recalled slot-by-slot. (effort: medium)
 
 ### Look & rendering
