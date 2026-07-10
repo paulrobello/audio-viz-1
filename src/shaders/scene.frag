@@ -337,6 +337,43 @@ vec3 sceneUser(vec2 uv){
   // USER_SHADER_END
 }
 
+// ---------- scene 7: cymatics / Chladni-plate standing waves ----------
+// A square vibrating plate: sand collects on the nodal lines where the membrane's displacement
+// crosses zero. Six standing-wave modes are superposed, each mode's amplitude read from the FFT
+// (bass→treble across the modes) so the nodal figure morphs with the song's spectral content —
+// a geometric, physics-flavoured field distinct from the raymarched and particle scenes.
+vec3 sceneCymatics(vec2 uv){
+  vec2 q = uv * 1.15 + 0.5;                       // map the field into the unit plate [0,1]^2 (slight margin)
+  vec2 edg = min(q, 1.0 - q);
+  float inside = smoothstep(0.0, 0.02, min(edg.x, edg.y));   // dark rim outside the plate
+
+  float ns[6] = float[6](2.0, 3.0, 4.0, 5.0, 6.0, 8.0);      // mode index pairs (n,m); higher = finer figure
+  float ms[6] = float[6](3.0, 1.0, 5.0, 2.0, 4.0, 3.0);
+  float v = 0.0, amp = 0.0;
+  for(int i = 0; i < 6; i++){
+    float fc = (float(i) + 0.5) / 6.0;                       // this mode's spectrum sample position (low i = bass)
+    float a = texture(u_spec, vec2(fc * 0.5, 0.5)).r;        // modal amplitude from the FFT magnitude
+    a = 0.15 + a * a * 2.2;                                  // emphasise the loud, active modes
+    float n = ns[i], m = ms[i];
+    float ph = u_time * 0.15 * (1.0 + float(i) * 0.1);       // gentle per-mode drift keeps the figure alive
+    v += a * (cos(n * 3.14159 * q.x + ph) * cos(m * 3.14159 * q.y)
+            - cos(m * 3.14159 * q.x) * cos(n * 3.14159 * q.y - ph));
+    amp += a;
+  }
+  v /= max(0.5, amp);                                         // normalise → stable line width across energy
+
+  float aa = max(fwidth(v), 1e-4);                            // screen-space AA width for crisp nodal lines
+  float node = smoothstep(aa * 2.0, 0.0, abs(v));            // bright where displacement ≈ 0 (sand settles)
+  node *= 0.6 + 0.4 * noise(q * 220.0 + u_time * 0.2);        // granular "sand" texture along the lines
+
+  vec3 col = vec3(0.0);
+  col += palette(0.15 + v * 0.25 + u_centroid * 0.4 + u_style * 0.15) * node * (0.7 + u_beat * 0.7 + u_treble * 0.5);
+  float anti = smoothstep(0.35, 1.0, abs(v));                // faint moving-membrane shimmer in the antinodes
+  col += palette(u_time * 0.05 + 0.6) * anti * (0.02 + u_bass * 0.05);
+  col *= inside;
+  return col * (0.85 + u_level * 0.3);
+}
+
 vec3 sceneById(float id, vec2 uv){
   if(id < 0.5)      return sceneFractal(uv);
   else if(id < 1.5) return sceneTunnel(uv);
@@ -344,7 +381,8 @@ vec3 sceneById(float id, vec2 uv){
   else if(id < 3.5) return sceneVortex(uv);
   else if(id < 4.5) return sceneTerrain(uv);
   else if(id < 5.5) return sceneUser(uv);
-  else              return sceneGalaxy(uv);
+  else if(id < 6.5) return sceneGalaxy(uv);
+  else              return sceneCymatics(uv);
 }
 
 void main(){
@@ -358,8 +396,9 @@ void main(){
   // sky, galaxy/tunnel/vortex space). Gate them by local scene brightness so only lit content reacts —
   // fully-lit scenes (plasma/fractal) keep their full-frame breathe since their luminance stays high.
   float accentMask = smoothstep(0.06, 0.30, dot(col, vec3(0.333)));
-  // galaxyOn (galaxy is the visible scene, crossfade-aware) heavily damps the feedback trail below.
-  float galaxyOn = (u_blend <= 0.001) ? step(5.5, u_modeA)
+  // crispOn (galaxy OR cymatics is the visible scene, crossfade-aware) heavily damps the feedback
+  // trail below so their crisp starfield / nodal lines don't smear into rotating streaks.
+  float crispOn = (u_blend <= 0.001) ? step(5.5, u_modeA)
                  : max(step(5.5, u_modeA) * (1.0 - u_blend), step(5.5, u_modeB) * u_blend);
 
   // snare / hat onset accents (spectral-flux onsets) for richer reactivity
@@ -387,13 +426,13 @@ void main(){
 
   // feedback trails (phosphor persistence + swirl); damped under reduced-motion
   float rm = u_reducedMotion;
-  // galaxyOn (computed above) also damps the trail + swirl heavily for the galaxy, so its crisp
-  // starfield doesn't smear into rotating streaks
+  // crispOn (computed above) also damps the trail + swirl heavily for galaxy/cymatics, so their
+  // crisp starfield / nodal lines don't smear into rotating streaks
   vec2 c = gl_FragCoord.xy / u_res - 0.5;
   float zoom = 1.0 - (0.0035 + u_bass*0.012);
-  float a = (u_swirl + u_beat*0.02 + u_mid*0.01) * (1.0 - 0.85*rm) * mix(1.0, 0.12, galaxyOn);
+  float a = (u_swirl + u_beat*0.02 + u_mid*0.01) * (1.0 - 0.85*rm) * mix(1.0, 0.12, crispOn);
   c *= rot(a) * zoom;
-  float decay = mix(u_feedback - u_beat*0.05, 0.15, rm) * mix(1.0, 0.30, galaxyOn);
+  float decay = mix(u_feedback - u_beat*0.05, 0.15, rm) * mix(1.0, 0.30, crispOn);
   vec3 trail = texture(u_prev, c + 0.5).rgb * decay;
   col = max(col, trail);
   col += trail * u_glow * (1.0 - rm);

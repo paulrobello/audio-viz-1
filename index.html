@@ -69,7 +69,7 @@
         <span id="totTime" class="label" style="width:42px;">0:00</span>
       </div>
       <div class="row" style="margin-bottom:9px;">
-        <span class="label" title="the visual scene the audio drives (keys 1–7)">scene</span>
+        <span class="label" title="the visual scene the audio drives (keys 1–8)">scene</span>
         <div class="seg" id="modeSeg">
           <button data-mode="0" class="on" title="Kaleidoscopic 3D raymarched fractal">Fractal</button>
           <button data-mode="1" title="Fly through an infinite hyperspace warp tunnel">Tunnel</button>
@@ -78,6 +78,7 @@
           <button data-mode="4" title="Fly over a scrolling frequency-bar landscape">Terrain</button>
           <button data-mode="5" title="Your own pasted GLSL scene (see ⊘ shader)">User</button>
           <button data-mode="6" title="Tilted spiral galaxy: arms, core, dust, starfield">Galaxy</button>
+          <button data-mode="7" title="Cymatics: Chladni-plate standing waves driven by the spectrum">Cymatics</button>
         </div>
         <label class="chk" title="Automatically crossfade to a different scene on a timer"><input type="checkbox" id="autoMix" /> auto-mix</label>
         <label class="chk" title="Overlap and fade the visuals when switching tracks"><input type="checkbox" id="xfade" /> crossfade</label>
@@ -167,14 +168,14 @@
   <div></div>
 </div>
 
-<div id="hint">press <b>H</b> hide UI · <b>drag</b> orbit · drop audio/folder anywhere · <b>1-7</b> scene · <b>space</b> play/pause · <b>←/→</b> track · <b>A</b> A-B loop · <b>M</b> cue · <b>L</b> bind · <b>R</b> ring · <b>F</b> fullscreen · <b>S</b> screenshot · <b>P</b> palette · <b>?</b> help</div>
+<div id="hint">press <b>H</b> hide UI · <b>drag</b> orbit · drop audio/folder anywhere · <b>1-8</b> scene · <b>space</b> play/pause · <b>←/→</b> track · <b>A</b> A-B loop · <b>M</b> cue · <b>L</b> bind · <b>R</b> ring · <b>F</b> fullscreen · <b>S</b> screenshot · <b>P</b> palette · <b>?</b> help</div>
 <div id="toast"></div>
 <div id="help"><div class="box">
   <h2>R E S O M A N C E — shortcuts</h2>
   <table>
     <tr><td class="k"><b>Space</b></td><td>play / pause</td></tr>
     <tr><td class="k"><b>H</b></td><td>toggle HUD</td></tr>
-    <tr><td class="k"><b>1</b>–<b>7</b></td><td>scene: Fractal / Tunnel / Plasma / Vortex / Terrain / User / Galaxy</td></tr>
+    <tr><td class="k"><b>1</b>–<b>8</b></td><td>scene: Fractal / Tunnel / Plasma / Vortex / Terrain / User / Galaxy / Cymatics</td></tr>
     <tr><td class="k"><b>←</b>/<b>→</b></td><td>previous / next track</td></tr>
     <tr><td class="k"><b>A</b></td><td>A-B loop: set A → set B → clear</td></tr>
     <tr><td class="k"><b>M</b></td><td>cue point · <b>Shift+M</b> clear</td></tr>
