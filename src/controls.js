@@ -274,7 +274,7 @@ export function initControls() {
     if (r.ok) { shaderMsg.textContent = 'compiled ✓'; shaderMsg.style.color = '#7fd0a0'; shaderCode.title = ''; }
     else { shaderMsg.textContent = 'compile error (see tooltip/console)'; shaderMsg.style.color = '#ff7a8a'; shaderCode.title = r.error; }
   });
-  shaderCode.value = localStorage.getItem('resomance_usershader') || 'return palette(u_time*0.1 + u_bass + length(uv)*0.3) * (0.3 + u_bass);';
+  shaderCode.value = localStorage.getItem('resomance_usershader') || 'vec2 p = uv * (5.0 + u_bass);\np *= rot(u_time*0.06);\nfloat xWave = sin(p.x + sin(p.y*0.55 + u_time*0.5)*1.8);\nfloat yWave = sin(p.y + cos(p.x*0.55 - u_time*0.4)*1.8);\nfloat field = xWave*yWave;\nfloat weave = pow(1.0 - abs(field), 7.0);\nfloat nodes = pow(max(0.0, field), 6.0);\nreturn palette(field*0.22 + length(uv)*0.32 + u_time*0.035) * weave * (0.18 + u_mid*0.35)\n     + palette(nodes*0.35 + 0.58) * nodes * (0.08 + u_treble*0.35);';
   // initRender() (called at boot in main.js) recompiles the saved user shader, if any.
 
   // reactivity router: source -> target selects (kick/snare/hat/bass -> none/swirl/glow/feedback), persisted

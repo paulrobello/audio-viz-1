@@ -83,14 +83,14 @@ float map0(vec3 p){
   return (length(p) - 0.6) / scale;
 }
 vec3 sceneFractal(vec2 uv){
-  float camDist = (3.6 - u_bass*1.1 - u_beat*0.4) / u_zoom;
+  float camDist = (5.8 - u_bass*0.40 - u_beat*0.12) / u_zoom;   // keep the full IFS silhouette in frame instead of flying into a cropped wall
   vec3 ro;
   if(u_orbit > 0.5){ float cp=cos(u_camPitch); ro = camDist*vec3(sin(u_camYaw)*cp, sin(u_camPitch), cos(u_camYaw)*cp); }   // manual spherical orbit
   else { ro = vec3(0.0, 0.0, camDist); ro.xz *= rot(u_time*0.12 + u_centroid*1.2); ro.y = sin(u_time*0.18)*0.6; }          // auto camera
   vec3 fwd = normalize(-ro);
   vec3 rgt = normalize(cross(vec3(0.0,1.0,0.0), fwd));
   vec3 up  = cross(fwd, rgt);
-  vec3 rd = normalize(uv.x*rgt + uv.y*up + 1.4*fwd);
+  vec3 rd = normalize(uv.x*rgt + uv.y*up + 1.65*fwd);
 
   float t = 0.0, glow = 0.0, steps = 0.0;
   bool hit = false; vec3 p = vec3(0.0);
@@ -201,6 +201,10 @@ vec3 sceneTunnel(vec2 uv){
   // volumetric god-ray shafts pouring down the bore
   col += shaft * palette(u_centroid + u_time*0.05) * 0.15 * (1.0 + u_beat*0.5);
 
+  // a restrained beacon at the vanishing point gives the tunnel a readable destination without
+  // flattening the dark bore; mids make it breathe while the surrounding ribs stay dominant.
+  col += exp(-rr*5.5) * palette(u_time*0.08 + 0.62) * (0.025 + u_mid*0.05) * calm;
+
   col += glow * palette(u_time*0.2 + 0.4) * (0.7 + u_bass*0.5);
   return col;
 }
@@ -213,9 +217,13 @@ vec3 scenePlasma(vec2 uv){
   vec2 r = vec2(fbm(st + 3.5*q + vec2(1.7,9.2) + 0.15*u_time + u_mid),
                 fbm(st + 3.5*q + vec2(8.3,2.8) + 0.13*u_time + u_treble));
   float f = fbm(st + 3.5*r);
+  float ridge = pow(1.0 - abs(f*2.0 - 1.0), 4.0);       // luminous folds between darker liquid basins
+  float shear = smoothstep(0.08, 0.62, abs(q.x-r.y));   // break up the flat all-over colour wash
   vec3 c = palette(f*0.9 + u_centroid + u_bass*0.3 + u_style*0.15);
-  c *= 0.12 + 0.5*f;                                // dimmer base + a bit more contrast (same look, toned down)
-  c += (q.x*q.x) * 0.12 * palette(u_time*0.2);
+  c *= (0.07 + 0.34*f*f) * (0.58 + 0.62*shear);
+  c += palette(f*0.55 + u_time*0.08 + 0.42) * ridge * (0.13 + u_mid*0.22);
+  c += (q.x*q.x) * 0.09 * palette(u_time*0.2);
+  c += pow(ridge, 3.0) * palette(u_time*0.18 + 0.7) * u_treble * 0.22;
   c += u_beat * 0.14 * palette(f + u_time*0.3);
   return c;
 }
@@ -239,6 +247,8 @@ vec3 sceneVortex(vec2 uv){
 
   vec3 c = vec3(0.0);
   c += palette(n*0.6 + 0.12*sin(swirl) + u_centroid + u_style*0.2) * (fil * (0.4 + n*0.7)) * shell;   // coloured energy filaments (sin(swirl) keeps colour continuous across the atan branch cut)
+  float micro = pow(0.5 + 0.5*sin(swirl*9.0 + n*8.0 - u_time*0.7), 12.0);                           // fine strands riding the main arms
+  c += micro * shell * palette(n + u_time*0.12 + 0.2) * (0.05 + u_treble*0.28);
   float ring = exp(-pow((r - 0.2)*7.0, 2.0));                                                    // hot accretion ring around the eye
   c += ring * palette(u_time*0.15 + 0.4) * (0.35 + u_bass*0.8 + u_beat*1.2);                     // ...pulsing on bass/beat
   c += pow(0.5 + 0.5*sin(swirl*3.0 + n*3.0), 10.0) * shell * palette(u_time*0.1 + 0.6) * u_treble * 0.7;   // treble sparkle on the ridges
@@ -249,8 +259,8 @@ vec3 sceneVortex(vec2 uv){
 // ---------- scene 4: audio-reactive scrolling frequency-bar terrain (raymarched heightmap) ----------
 float terrH(vec2 p){ return fbm(p*0.45)*0.35 + texture(u_spec, vec2(fract(p.x*0.08), 0.5)).r*0.9 + u_bass*0.35; }
 vec3 sceneTerrain(vec2 uv){
-  vec3 ro = vec3(0.0, 2.2, u_time*2.0);                 // fly forward, high enough to clear the audio-driven peaks so the ground doesn't loom
-  vec3 rd = normalize(vec3(uv*1.1, 1.0) + vec3(0.0, -0.12, 0.0));   // gentle downward tilt → horizon sits lower in the frame, more sky
+  vec3 ro = vec3(0.0, 1.9, u_time*2.0);                 // balanced flight height: enough sky, but the spectrum landscape remains the subject
+  vec3 rd = normalize(vec3(uv*1.1, 1.0) + vec3(0.0, -0.14, 0.0));
   float t=0.0; bool hit=false; vec3 p=vec3(0.0);
   for(int i=0;i<120;i++){
     if(i>=u_rmSteps) break;
@@ -260,15 +270,23 @@ vec3 sceneTerrain(vec2 uv){
     t += max(0.04, (p.y - h)*0.8);
     if(t>24.0) break;
   }
-  vec3 col = palette(u_centroid + u_time*0.04)*0.04;   // dark sky
+  float horizon = exp(-pow((uv.y + 0.12)*5.0, 2.0));
+  vec3 col = palette(u_centroid + u_time*0.04)*(0.018 + 0.018*max(0.0, 0.5-uv.y));
+  col += palette(u_time*0.025 + 0.58) * horizon * (0.025 + u_mid*0.035);   // atmospheric horizon separates sky from distant peaks
   if(hit){
     vec2 e=vec2(0.06,0.0);
     vec3 n = normalize(vec3(terrH(p.xz-e.xy)-terrH(p.xz+e.xy), 2.0*e.x, terrH(p.xz-e.yx)-terrH(p.xz+e.yx)));
     float dif = clamp(dot(n, normalize(vec3(0.3,0.8,-0.4))),0.0,1.0);
     float spec = texture(u_spec, vec2(fract(p.x*0.08), 0.5)).r;
     vec3 base = palette(terrH(p.xz)*1.5 + u_centroid + u_time*0.06);
-    col = base*(0.09+0.4*dif) + palette(u_time*0.15+0.3)*spec*0.26 + palette(u_time*0.1)*u_beat*0.15;   // toned-down lighting so it doesn't blow out
-    col *= exp(-t*0.10);   // distance fog (a touch heavier to keep the field from reading as a bright wall)
+    vec2 guv = p.xz*0.55;
+    vec2 fw = max(fwidth(guv), vec2(0.001));
+    vec2 gd = abs(fract(guv + 0.5) - 0.5);
+    vec2 gln = 1.0 - smoothstep(vec2(0.0), fw*1.6, gd);
+    float grid = max(gln.x, gln.y);                       // anti-aliased contour grid makes the moving surface legible at a glance
+    col = base*(0.08+0.42*dif) + palette(u_time*0.15+0.3)*spec*0.24 + palette(u_time*0.1)*u_beat*0.12;
+    col += palette(terrH(p.xz) + 0.68) * grid * (0.05 + spec*0.12);
+    col *= exp(-t*0.075);                                 // enough distance fog for depth without dissolving the foreground
   }
   return col;
 }
@@ -286,7 +304,7 @@ vec3 sceneGalaxy(vec2 uv){
     vec2 g = uv*sc; vec2 gi = floor(g), gf = fract(g)-0.5;
     float h = hash21(gi + float(k)*57.0);
     float tw = 0.5 + 0.5*sin(u_time*3.0 + h*99.0);
-    col += smoothstep(0.5, 0.0, length(gf)) * step(0.90, h) * tw * (0.12 + 0.4*h) * vec3(0.72,0.8,1.0);
+    col += smoothstep(0.30, 0.0, length(gf)) * step(0.965, h) * tw * (0.10 + 0.30*h) * vec3(0.72,0.8,1.0);
   }
 
   // disk coordinate: zoom out (leave dark margin for the star field), tilt the ellipse, then incline
@@ -315,7 +333,7 @@ vec3 sceneGalaxy(vec2 uv){
     vec2 g = sp*sc; vec2 gi = floor(g), gf = fract(g)-0.5;
     float h = hash21(gi + float(k)*31.0);
     float tw = 0.55 + 0.45*sin(u_time*5.0 + h*70.0);
-    stars += smoothstep(0.40, 0.0, length(gf)) * step(0.70, h) * tw * (0.4 + h);
+    stars += smoothstep(0.28, 0.0, length(gf)) * step(0.82, h) * tw * (0.35 + h);
   }
   stars *= arm * rim * (0.5 + 0.9*gas);
 
@@ -337,7 +355,15 @@ vec3 sceneGalaxy(vec2 uv){
 // ---------- scene 5: user-pasted shader (body replaced at runtime; compile errors reported in the UI) ----------
 vec3 sceneUser(vec2 uv){
   // USER_SHADER_BEGIN
-  return palette(u_time*0.1 + u_bass) * (0.3 + u_bass);   // default body — paste your own GLSL (uv, u_bass, u_mid, u_treble, u_beat, u_snare, u_hat, palette(), fbm(), u_time)
+  vec2 p = uv * (5.0 + u_bass);
+  p *= rot(u_time*0.06);
+  float xWave = sin(p.x + sin(p.y*0.55 + u_time*0.5)*1.8);
+  float yWave = sin(p.y + cos(p.x*0.55 - u_time*0.4)*1.8);
+  float field = xWave*yWave;
+  float weave = pow(1.0 - abs(field), 7.0);
+  float nodes = pow(max(0.0, field), 6.0);
+  return palette(field*0.22 + length(uv)*0.32 + u_time*0.035) * weave * (0.18 + u_mid*0.35)
+       + palette(nodes*0.35 + 0.58) * nodes * (0.08 + u_treble*0.35);   // useful starter body — replace with any custom GLSL
   // USER_SHADER_END
 }
 
@@ -366,16 +392,22 @@ vec3 sceneCymatics(vec2 uv){
   }
   v /= max(0.5, amp);                                         // normalise → stable line width across energy
 
-  float aa = max(fwidth(v), 1e-4);                            // screen-space AA width for crisp nodal lines
-  float node = smoothstep(aa * 2.0, 0.0, abs(v));            // bright where displacement ≈ 0 (sand settles)
+  float aa = max(fwidth(v), 0.0015);                          // screen-space AA width for crisp nodal lines
+  float node = smoothstep(aa * 4.0, 0.0, abs(v));            // visible sand band where displacement ≈ 0
+  float halo = smoothstep(aa * 11.0, 0.0, abs(v));           // soft deposited-sand halo supports the fine line
   node *= 0.6 + 0.4 * noise(q * 220.0 + u_time * 0.2);        // granular "sand" texture along the lines
 
-  vec3 col = vec3(0.0);
-  col += palette(0.15 + v * 0.25 + u_centroid * 0.4 + u_style * 0.15) * node * (0.7 + u_beat * 0.7 + u_treble * 0.5);
-  float anti = smoothstep(0.35, 1.0, abs(v));                // faint moving-membrane shimmer in the antinodes
-  col += palette(u_time * 0.05 + 0.6) * anti * (0.02 + u_bass * 0.05);
+  float plateGrain = noise(q*95.0) * 0.6 + noise(q*210.0) * 0.4;
+  vec3 col = palette(0.62 + q.y*0.10) * inside * (0.012 + plateGrain*0.018);   // dark, subtly textured metal plate
+  vec3 sand = palette(0.15 + v * 0.25 + u_centroid * 0.4 + u_style * 0.15);
+  col += sand * halo * 0.18;
+  col += sand * node * (0.88 + u_beat * 0.7 + u_treble * 0.5);
+  float anti = smoothstep(0.16, 0.70, abs(v));                // moving-membrane shimmer in the antinodes
+  col += palette(u_time * 0.05 + 0.6) * anti * (0.025 + u_bass * 0.055);
+  float rim = smoothstep(0.045, 0.006, min(edg.x, edg.y)) * inside;
+  col += palette(0.82 + u_time*0.02) * rim * 0.16;            // plate edge anchors the composition
   col *= inside;
-  return col * (0.85 + u_level * 0.3);
+  return col * (1.0 + u_level * 0.35);
 }
 
 vec3 sceneById(float id, vec2 uv){
