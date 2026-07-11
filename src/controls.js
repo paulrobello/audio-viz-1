@@ -8,7 +8,7 @@
 // reformat. syncAllUI() pushes the full state object back into the DOM (and re-writes the
 // same localStorage keys) so preset recall + boot both paint every widget from state; it is
 // wired into state.js's applySnapshot via setSyncAllUI so a recalled preset refreshes UI.
-import { state, savePref, emit, on, snapshotLook, applySnapshot, setSyncAllUI } from './state.js';
+import { SCENE_COUNT, state, savePref, emit, on, snapshotLook, applySnapshot, setSyncAllUI } from './state.js';
 import { audio } from './audio.js';
 import * as pb from './playback.js';
 import * as automation from './automation.js';
@@ -226,6 +226,7 @@ function refreshSetUI() {
 
 // ---------- wire every panel + input + hotkey (called once from boot) ----------
 export function initControls() {
+  if (modeSeg.querySelectorAll('button[data-mode]').length !== SCENE_COUNT) throw new Error('scene selector does not match SCENE_COUNT');
   // file / demo / URL sources
   const fileIn = /** @type {HTMLInputElement} */ (document.getElementById('file'));
   fileIn.addEventListener('change', () => { if (fileIn.files && fileIn.files.length) pb.loadFiles(fileIn.files); });
@@ -384,7 +385,9 @@ export function initControls() {
     if (e.code === 'Space') { e.preventDefault(); pb.togglePlay(); }
     if (e.key === 'h' || e.key === 'H') { toggleHideKey(); return; }
     if (e.shiftKey && e.code.startsWith('Digit')) { const n = parseInt(e.code.slice(5), 10); if (n >= 1 && n <= 8) { e.preventDefault(); if (e.ctrlKey || e.metaKey) savePreset(n - 1); else recallPreset(n - 1); return; } }
-    if (e.key >= '1' && e.key <= '8') setMode(parseInt(e.key, 10) - 1);
+    if (!e.shiftKey && e.key >= '1' && e.key <= '9') setMode(parseInt(e.key, 10) - 1);
+    else if (!e.shiftKey && e.key === '0') setMode(9);
+    else if (!e.shiftKey && e.key === '-') setMode(10);
     if (e.key === 'r' || e.key === 'R') setRing(!state.ringOn);
     if (e.key === 's' || e.key === 'S') requestScreenshot();
     if (e.key === 'f' || e.key === 'F') toggleFullscreen();

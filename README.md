@@ -2,11 +2,13 @@
 
 A mind-bending, audio-reactive visualizer that runs entirely in the browser via
 WebGL2. It analyzes a local audio file, a pasted URL/stream, a microphone, or a
-built-in synthetic demo and drives eight GPU-rendered scenes — a kaleidoscopic
+built-in synthetic demo and drives eleven GPU-rendered scenes — a kaleidoscopic
 fractal field, an epic hyperspace-warp tunnel, liquid plasma, a spiral vortex, an
 audio-reactive terrain, a spiral particle galaxy, a Chladni-plate cymatics field,
-and a user-pasted shader — with phosphor-style feedback trails, a circular FFT
-spectrum ring, beat and musical-key detection, and a master volume control.
+layered aurora curtains, a gravitational-lens event horizon, a crystalline
+spectrum lattice, and a user-pasted shader — with phosphor-style feedback trails,
+a circular FFT spectrum ring, beat and musical-key detection, and a master volume
+control.
 
 Live sources include local files, a pasted URL/stream, the built-in demo, and a
 microphone/line-in. A VJ can crossfade between tracks, record a clip with sound
@@ -43,7 +45,7 @@ build step — but runtime behavior is unchanged.
   reloads and resume on first click.
 - **Demo synth** — built-in generative audio so it animates with no file loaded.
 - **Scene** — `1` Fractal · `2` Tunnel · `3` Plasma · `4` Vortex · `5` Terrain ·
-  `6` User · `7` Galaxy · `8` Cymatics.
+  `6` User · `7` Galaxy · `8` Cymatics · `9` Aurora · `0` Horizon · `-` Crystal.
 - **Palette** — Aether / Plasma Tomb / Cold Circuit / Ember Bloom / Custom; each
   scene remembers its own. `P` cycles palettes.
 - **Transport** — shuffle + repeat (off / all / one); `←`/`→` skip; optional
@@ -76,7 +78,7 @@ build step — but runtime behavior is unchanged.
 
 ## How it works
 
-A single fullscreen fragment shader raymarches or synthesizes one of eight scenes
+A single fullscreen fragment shader raymarches or synthesizes one of eleven scenes
 each frame; the User scene (`6`) is a user-pasted shader compiled at runtime. Audio
 is captured with the Web Audio `AnalyserNode` (FFT 2048): perceptual (mel/log)
 bass / mid / treble bands, spectral centroid, spectral-flux kick/snare/hat onsets, a

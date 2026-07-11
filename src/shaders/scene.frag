@@ -52,6 +52,9 @@ vec3 palette(float t){
 }
 
 float hash21(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+vec2 hash22(vec2 p){
+  return fract(sin(vec2(dot(p,vec2(127.1,311.7)), dot(p,vec2(269.5,183.3))))*43758.5453);
+}
 float noise(vec2 p){
   vec2 i=floor(p), f=fract(p);
   vec2 u=f*f*(3.0-2.0*f);
@@ -62,6 +65,33 @@ float fbm(vec2 p){
   float v=0.0, a=0.5; mat2 m=mat2(1.6,1.2,-1.2,1.6);
   for(int i=0;i<5;i++){ v+=a*noise(p); p=m*p; a*=0.5; }
   return v;
+}
+float gradNoise(vec2 p){
+  vec2 i=floor(p), f=fract(p), u=f*f*(3.0-2.0*f);
+  float a=hash21(i)*6.28318, b=hash21(i+vec2(1,0))*6.28318;
+  float c=hash21(i+vec2(0,1))*6.28318, d=hash21(i+vec2(1,1))*6.28318;
+  float x0=mix(dot(vec2(cos(a),sin(a)),f), dot(vec2(cos(b),sin(b)),f-vec2(1,0)),u.x);
+  float x1=mix(dot(vec2(cos(c),sin(c)),f-vec2(0,1)), dot(vec2(cos(d),sin(d)),f-vec2(1,1)),u.x);
+  return mix(x0,x1,u.y)*0.5+0.5;
+}
+float gradFbm(vec2 p){
+  float v=0.0, a=0.55;
+  for(int i=0;i<4;i++){ v+=a*gradNoise(p); p=rot(0.7)*p*1.95; a*=0.48; }
+  return v;
+}
+vec2 voronoi2(vec2 p){
+  vec2 n=floor(p), f=fract(p);
+  float nearest=8.0, second=8.0;
+  for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+    vec2 g=vec2(float(x),float(y));
+    vec2 h=hash22(n+g);
+    vec2 o=0.5+0.32*sin(u_time*0.14+6.28318*h);
+    vec2 q=g+o-f;
+    float d=dot(q,q);
+    if(d<nearest){ second=nearest; nearest=d; }
+    else if(d<second) second=d;
+  }
+  return vec2(sqrt(nearest),sqrt(second)-sqrt(nearest));
 }
 
 // ---------- scene 0: kaleidoscopic IFS fractal ----------
@@ -410,6 +440,99 @@ vec3 sceneCymatics(vec2 uv){
   return col * (1.0 + u_level * 0.35);
 }
 
+// ---------- scene 8: layered aurora curtains ----------
+vec3 sceneAurora(vec2 uv){
+  vec3 col=vec3(0.002,0.006,0.022);
+  col+=palette(0.62+uv.y*0.08+u_key*0.0833)*max(0.0,0.045-uv.y*0.018);
+
+  // Sparse stars stay behind the translucent curtains.
+  vec2 sg=uv*vec2(92.0,58.0), si=floor(sg), sf=fract(sg)-0.5;
+  float sh=hash21(si), twinkle=0.55+0.45*sin(u_time*2.5+sh*80.0);
+  col+=vec3(0.65,0.75,1.0)*(1.0-smoothstep(0.0,0.18,length(sf)))*step(0.982,sh)*twinkle*0.55;
+
+  for(int i=0;i<4;i++){
+    float fi=float(i), depth=fi/3.0;
+    float x=uv.x*(1.05+depth*0.24)+fi*4.7;
+    float n=gradFbm(vec2(x*0.72+u_time*(0.035+fi*0.009),fi*6.3));
+    float crest=0.12+depth*0.10+(n-0.52)*0.34+sin(x*1.55+u_time*(0.16+u_mid*0.14))*0.045;
+    float below=max(0.0,crest-uv.y);
+    float under=1.0-smoothstep(crest,crest+0.025,uv.y);
+    float tail=under*smoothstep(-0.58,crest,uv.y)*exp(-below*(3.2+depth*1.8));
+    float folds=pow(0.5+0.5*sin(x*(13.0+fi*1.7)+n*7.0-u_time*(0.45+fi*0.08)),6.0);
+    float edge=1.0-smoothstep(0.0,0.035+depth*0.012,abs(uv.y-crest));
+    float curtain=(tail*(0.10+folds*0.72)+edge*0.38)*(1.0-depth*0.13);
+    vec3 hue=palette(0.18+depth*0.19+n*0.13+u_centroid*0.35);
+    col+=hue*curtain*(0.22+u_bass*0.36+u_mid*0.18);
+    col+=vec3(0.35,0.65,1.0)*folds*tail*u_treble*0.10;
+  }
+  float horizon=1.0-smoothstep(0.0,0.22,abs(uv.y+0.47));
+  col+=palette(0.68+u_time*0.02)*horizon*(0.012+u_bass*0.025);
+  return col*(0.92+u_level*0.25);
+}
+
+// ---------- scene 9: gravitational lens / event horizon ----------
+vec3 sceneEventHorizon(vec2 uv){
+  vec2 p=uv;
+  float r=max(length(p),1e-4), ang=atan(p.y,p.x);
+  float hole=0.155+u_bass*0.035;
+  vec3 col=vec3(0.0);
+
+  // Warp the background star coordinates around the mass to suggest gravitational lensing.
+  vec2 lp=p*(1.0+0.075/(r*r+0.018));
+  vec2 sg=lp*74.0, si=floor(sg), sf=fract(sg)-0.5;
+  float sh=hash21(si), star=(1.0-smoothstep(0.0,0.16,length(sf)))*step(0.974,sh);
+  col+=vec3(0.65,0.76,1.0)*star*(0.18+0.72*sh);
+
+  // Thin inclined accretion disk: turbulent hot bands, a brighter approaching side, and dark gaps.
+  vec2 dq=vec2(p.x,p.y*4.1);
+  float dr=length(dq), bend=0.095/(r+0.055);
+  float disk=smoothstep(0.20,0.27,dr)*(1.0-smoothstep(0.72,0.88,dr));
+  float bands=pow(0.5+0.5*sin(dr*38.0-ang*2.0-u_time*(1.0+u_mid*0.6)+bend*4.0),3.0);
+  float turbulence=gradNoise(vec2(ang*2.4,dr*8.0-u_time*0.35));
+  disk*=0.22+bands*0.62+turbulence*0.22;
+  float doppler=mix(0.42,1.45,smoothstep(-0.58,0.58,p.x));
+  vec3 diskCol=mix(vec3(1.0,0.24,0.05),palette(dr*0.8+u_time*0.04+0.08),0.48);
+  col+=diskCol*disk*doppler*(0.45+u_bass*0.75+u_beat*0.35);
+
+  float jet=exp(-abs(p.x)*30.0)*smoothstep(hole+0.045,hole+0.16,abs(p.y))*(1.0-smoothstep(0.55,0.82,abs(p.y)));
+  col+=palette(0.58+u_time*0.03)*jet*(0.025+u_treble*0.08);
+  col*=smoothstep(hole,hole+0.014,r);                          // absolute black event-horizon shadow
+  float photon=1.0-smoothstep(0.0,0.018,abs(r-(hole+0.032))); // sharp photon ring survives the shadow mask
+  col+=mix(vec3(1.0,0.55,0.16),palette(0.72),0.35)*photon*(0.48+u_bass*0.75+u_beat*0.55);
+  float halo=exp(-pow((r-hole-0.055)*7.5,2.0));
+  col+=palette(0.76+ang*0.03)*halo*0.025;
+  return col;
+}
+
+// ---------- scene 10: audio-reactive crystalline Voronoi lattice ----------
+vec3 sceneCrystal(vec2 uv){
+  vec2 p=uv*(5.1+u_bass*1.1);
+  p*=rot(0.08*sin(u_time*0.25)+u_mid*0.08);
+  vec2 warp=vec2(gradNoise(p*0.22+u_time*0.04),gradNoise(p*0.22+vec2(7.1,2.3)-u_time*0.035))-0.5;
+  p+=warp*(0.38+u_mid*0.28);
+  float pixel=max(fwidth(p.x),fwidth(p.y));                    // derivative from continuous p, before cell discontinuities
+  vec2 v=voronoi2(p);
+  float edge=1.0-smoothstep(pixel*0.55,pixel*1.9,v.y);
+  float inner=1.0-smoothstep(0.06,0.48,v.x);
+  float facet=1.0-smoothstep(0.18,0.72,v.x);
+  float angle=atan(uv.y,uv.x)/6.28318+0.5;
+  float spec=texture(u_spec,vec2(fract(angle),0.5)).r;
+  float pulse=0.5+0.5*cos(length(uv)*18.0-u_time*1.2-u_beatPhase*6.28318);
+  vec3 col=palette(v.x*0.42+u_centroid*0.55+u_time*0.025)*facet*0.10;
+  col+=palette(angle+u_time*0.045+0.18)*edge*(0.42+spec*0.76+u_beat*0.34);
+  col+=palette(v.x+0.62)*inner*pow(pulse,5.0)*(0.06+u_treble*0.20);
+  col+=vec3(0.5,0.72,1.0)*edge*inner*u_hat*0.14;
+  return col*(0.88+u_level*0.30);
+}
+
+float crispMode(float id){
+  float galaxy=1.0-step(0.5,abs(id-6.0));
+  float cymatics=1.0-step(0.5,abs(id-7.0));
+  float horizon=1.0-step(0.5,abs(id-9.0));
+  float crystal=1.0-step(0.5,abs(id-10.0));
+  return max(max(galaxy,cymatics),max(horizon,crystal));
+}
+
 vec3 sceneById(float id, vec2 uv){
   if(id < 0.5)      return sceneFractal(uv);
   else if(id < 1.5) return sceneTunnel(uv);
@@ -418,7 +541,10 @@ vec3 sceneById(float id, vec2 uv){
   else if(id < 4.5) return sceneTerrain(uv);
   else if(id < 5.5) return sceneUser(uv);
   else if(id < 6.5) return sceneGalaxy(uv);
-  else              return sceneCymatics(uv);
+  else if(id < 7.5) return sceneCymatics(uv);
+  else if(id < 8.5) return sceneAurora(uv);
+  else if(id < 9.5) return sceneEventHorizon(uv);
+  else              return sceneCrystal(uv);
 }
 
 void main(){
@@ -433,10 +559,9 @@ void main(){
   // sky, galaxy/tunnel/vortex space). Gate them by local scene brightness so only lit content reacts —
   // fully-lit scenes (plasma/fractal) keep their full-frame breathe since their luminance stays high.
   float accentMask = smoothstep(0.06, 0.30, dot(col, vec3(0.333)));
-  // crispOn (galaxy OR cymatics is the visible scene, crossfade-aware) heavily damps the feedback
-  // trail below so their crisp starfield / nodal lines don't smear into rotating streaks.
-  float crispOn = (u_blend <= 0.001) ? step(5.5, u_modeA)
-                 : max(step(5.5, u_modeA) * (1.0 - u_blend), step(5.5, u_modeB) * u_blend);
+  // Crisp scenes heavily damp feedback so stars, nodal lines, photon rings, and crystal edges stay sharp.
+  float crispOn = (u_blend <= 0.001) ? crispMode(u_modeA)
+                 : max(crispMode(u_modeA) * (1.0 - u_blend), crispMode(u_modeB) * u_blend);
 
   // snare / hat onset accents (spectral-flux onsets) for richer reactivity
   col += palette(u_time*0.15 + 0.2) * u_snare * 0.10 * accentMask;
@@ -469,8 +594,7 @@ void main(){
 
   // feedback trails (phosphor persistence + swirl); damped under reduced-motion
   float rm = u_reducedMotion;
-  // crispOn (computed above) also damps the trail + swirl heavily for galaxy/cymatics, so their
-  // crisp starfield / nodal lines don't smear into rotating streaks
+  // crispOn (computed above) also damps the trail + swirl heavily for detail-sensitive scenes.
   vec2 c = gl_FragCoord.xy / u_res - 0.5;
   float zoom = 1.0 - (0.0035 + u_bass*0.012);
   float a = (u_swirl + u_beat*0.02 + u_mid*0.01) * (1.0 - 0.85*rm) * mix(1.0, 0.12, crispOn);

@@ -31,6 +31,7 @@
   button:active { transform: translateY(1px) scale(.99); }
   input[type=file] { display: none; }
   .seg { display:flex; gap:0; border:1px solid rgba(150,180,255,.3); border-radius:9px; overflow:hidden; }
+  #modeSeg { flex-wrap:wrap; width:fit-content; max-width:100%; min-width:0; }
   .seg button { border:none; border-radius:0; padding:8px 10px; background:rgba(20,26,48,.6); font-size:11px; opacity:.7; }
   .seg button.on { background:linear-gradient(180deg,rgba(110,140,255,.45),rgba(60,90,220,.3)); opacity:1; }
   button.tog { opacity:.55; }

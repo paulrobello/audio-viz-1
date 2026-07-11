@@ -3,7 +3,7 @@
 // audio.analyze, beat→BPM/shock, palette-shift, the auto-mix crossfade state machine
 // (shared via state.*), and the renderFrame call.
 import './styles.css';
-import { state } from './state.js';
+import { SCENE_COUNT, state } from './state.js';
 import { audio, analyze } from './audio.js';
 import * as pb from './playback.js';
 import { resize } from './gl.js';
@@ -75,7 +75,7 @@ function frame(now) {
   // crossfade is already in flight). The transition then advances in the auto-mix block below.
   const dropEdge = audio.drop > prevDrop + 0.5; prevDrop = audio.drop;
   if (state.dropDetectOn && dropEdge && state.autoMixOn && !state.mixTrans) {
-    let to = (state.curMode + 1) % 8; if (to === 5) to = 6;
+    let to = (state.curMode + 1) % SCENE_COUNT; if (to === 5) to = 6;
     state.mixTrans = { from: state.curMode, to, start: time }; state.modeA = state.curMode; state.modeB = to; state.mixArmedAt = null;
   }
   // auto-mix: arm at the interval, then fire the crossfade on the next beat (downbeat) so transitions feel musical.
@@ -84,7 +84,7 @@ function frame(now) {
     if (!state.mixTrans && state.mixArmedAt === null && time >= state.autoMixNext) state.mixArmedAt = time;   // arm: hold for the next beat
     if (!state.mixTrans && state.mixArmedAt !== null) {
       const armWait = (bpm >= 40 && bpm <= 200) ? Math.min(3.0, 2.2 * 60 / bpm) : 3.0;   // fire on a beat, or fall back after ~2 beats (3s if no BPM)
-      if (beatPulse || time - state.mixArmedAt >= armWait) { let to = (state.curMode + 1) % 8; if (to === 5) to = 6;   /* skip the User scene (index 5) — it isn't part of the auto-mix progression */ state.mixTrans = { from: state.curMode, to, start: time }; state.modeA = state.curMode; state.modeB = to; state.mixArmedAt = null; } }
+      if (beatPulse || time - state.mixArmedAt >= armWait) { let to = (state.curMode + 1) % SCENE_COUNT; if (to === 5) to = 6;   /* skip the User scene (index 5) — it isn't part of the auto-mix progression */ state.mixTrans = { from: state.curMode, to, start: time }; state.modeA = state.curMode; state.modeB = to; state.mixArmedAt = null; } }
     if (state.mixTrans) { const k = Math.max(0, Math.min(1, (time - state.mixTrans.start) / state.autoMixDur)); state.blend = k;
       if (!state.mixTrans.palDone && k >= 0.5) { state.mixTrans.palDone = true; applyScenePalette(state.mixTrans.to); }   // swap to the destination scene's palette at the crossfade midpoint
       if (k >= 1) { state.curMode = state.mixTrans.to; state.modeA = state.modeB = state.curMode; state.blend = 0; state.mixTrans = null; state.autoMixNext = time + state.autoMixInterval; applyModeUI(); } }

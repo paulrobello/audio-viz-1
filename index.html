@@ -4,12 +4,12 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>RESOMANCE — Audio-Reactive Visualizer</title>
-<meta name="description" content="RESOMANCE — a dependency-free, audio-reactive WebGL2 visualizer. Drop in any track and watch bass, mids, and treble sculpt living fractal, tunnel, plasma, and vortex fields in real time." />
+<meta name="description" content="RESOMANCE — an audio-reactive WebGL2 visualizer with eleven living GPU scenes driven by bass, mids, treble, rhythm, and musical key." />
 <!-- Open Graph / share (serve og.jpg next to index.html; use an absolute URL once deployed for reliable crawler previews) -->
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="RESOMANCE" />
 <meta property="og:title" content="RESOMANCE — Audio-Reactive Visualizer" />
-<meta property="og:description" content="A dependency-free, audio-reactive WebGL2 visualizer. Drop in any track and watch the sound sculpt living fractal, tunnel, plasma, and vortex fields." />
+<meta property="og:description" content="An audio-reactive WebGL2 visualizer with eleven living GPU scenes driven by rhythm, spectrum, and musical key." />
 <meta property="og:image" content="og.jpg" />
 <meta property="og:image:type" content="image/jpeg" />
 <meta property="og:image:width" content="1200" />
@@ -69,7 +69,7 @@
         <span id="totTime" class="label" style="width:42px;">0:00</span>
       </div>
       <div class="row" style="margin-bottom:9px;">
-        <span class="label" title="the visual scene the audio drives (keys 1–8)">scene</span>
+        <span class="label" title="the visual scene the audio drives (keys 1–9, 0, -)">scene</span>
         <div class="seg" id="modeSeg">
           <button data-mode="0" class="on" title="Kaleidoscopic 3D raymarched fractal">Fractal</button>
           <button data-mode="1" title="Fly through an infinite hyperspace warp tunnel">Tunnel</button>
@@ -79,6 +79,9 @@
           <button data-mode="5" title="Your own pasted GLSL scene (see ⊘ shader)">User</button>
           <button data-mode="6" title="Tilted spiral galaxy: arms, core, dust, starfield">Galaxy</button>
           <button data-mode="7" title="Cymatics: Chladni-plate standing waves driven by the spectrum">Cymatics</button>
+          <button data-mode="8" title="Layered aurora curtains rippling across a star field">Aurora</button>
+          <button data-mode="9" title="Gravitational lens with a black event horizon and accretion disk">Horizon</button>
+          <button data-mode="10" title="Audio-reactive crystalline Voronoi spectrum lattice">Crystal</button>
         </div>
         <label class="chk" title="Automatically crossfade to a different scene on a timer"><input type="checkbox" id="autoMix" /> auto-mix</label>
         <label class="chk" title="Overlap and fade the visuals when switching tracks"><input type="checkbox" id="xfade" /> crossfade</label>
@@ -201,7 +204,7 @@
   <div></div>
 </div>
 
-<div id="hint">press <b>H</b> hide UI · <b>drag</b> orbit · drop audio/folder anywhere · <b>1-8</b> scene · <b>space</b> play/pause · <b>←/→</b> track · <b>A</b> A-B loop · <b>M</b> cue · <b>L</b> bind · <b>R</b> ring · <b>F</b> fullscreen · <b>S</b> screenshot · <b>P</b> palette · <b>?</b> help</div>
+<div id="hint">press <b>H</b> hide UI · <b>drag</b> orbit · drop audio/folder anywhere · <b>1–9/0/-</b> scene · <b>space</b> play/pause · <b>←/→</b> track · <b>A</b> A-B loop · <b>M</b> cue · <b>L</b> bind · <b>R</b> ring · <b>F</b> fullscreen · <b>S</b> screenshot · <b>P</b> palette · <b>?</b> help</div>
 <div id="toast"></div>
 <div id="help"><div class="box">
   <h2>R E S O M A N C E — shortcuts</h2>
@@ -209,6 +212,7 @@
     <tr><td class="k"><b>Space</b></td><td>play / pause</td></tr>
     <tr><td class="k"><b>H</b></td><td>toggle HUD</td></tr>
     <tr><td class="k"><b>1</b>–<b>8</b></td><td>scene: Fractal / Tunnel / Plasma / Vortex / Terrain / User / Galaxy / Cymatics</td></tr>
+    <tr><td class="k"><b>9</b> <b>0</b> <b>-</b></td><td>scene: Aurora / Horizon / Crystal</td></tr>
     <tr><td class="k"><b>←</b>/<b>→</b></td><td>previous / next track</td></tr>
     <tr><td class="k"><b>A</b></td><td>A-B loop: set A → set B → clear</td></tr>
     <tr><td class="k"><b>M</b></td><td>cue point · <b>Shift+M</b> clear</td></tr>
