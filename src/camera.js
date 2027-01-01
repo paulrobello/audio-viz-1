@@ -11,15 +11,14 @@ import { emit } from './state.js';
 export const cam = { yaw: 0, pitch: 0, zoom: 1, active: false };
 
 // per-pointer gesture state (module-internal)
-let dragging = false;          // true while an active gesture is in progress
 let lastDX = 0, lastDY = 0;    // previous pointer position (or two-pointer midpoint), for delta math
 const pointers = new Map();    // pointerId -> { x, y }
 let pinchDist0 = 0;            // previous two-pointer distance, for the pinch-zoom ratio
 
 function updateGesture(isMove){
   const ps=[...pointers.values()];
-  if(ps.length<1){ dragging=false; pinchDist0=0; return; }
-  cam.active=true; dragging=true;
+  if(ps.length<1){ pinchDist0=0; return; }
+  cam.active=true;
   if(ps.length>=2){ const a=ps[0],b=ps[1]; const dist=Math.hypot(b.x-a.x,b.y-a.y); const mx=(a.x+b.x)/2,my=(a.y+b.y)/2;
     if(isMove && pinchDist0>0) cam.zoom=Math.max(0.4,Math.min(3.5, cam.zoom*(dist/pinchDist0)));
     if(isMove){ cam.yaw-=(mx-lastDX)*0.006; cam.pitch=Math.max(-1.2,Math.min(1.2, cam.pitch-(my-lastDY)*0.006)); }
